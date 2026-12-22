@@ -141,6 +141,11 @@ internal static class Program
         File.WriteAllBytes(auditPath, IcoEncoder.EncodePng(auditSheet));
         Console.WriteLine($"[PASS] Saved system icons audit sheet: {auditPath}");
 
+        var emojiSheet = BuildEmojiShowcaseSheet(renderer);
+        string emojiPath = Path.Combine(outDir, "showcase_emoji_folders.png");
+        File.WriteAllBytes(emojiPath, IcoEncoder.EncodePng(emojiSheet));
+        Console.WriteLine($"[PASS] Saved emoji showcase sheet: {emojiPath}");
+
         // 8. Generate minimalist premium AppIcon.ico & AppIcon.png for Windows Customizer!
         if (args.Length > 1)
         {
@@ -284,6 +289,50 @@ internal static class Program
         BlitOver(bgra, w, h, sysMgr.RenderPreview(SystemIconTarget.RecycleBinFull, hex, FolderMaterial.LiquidGlass, 184), 18 + 2 * cell, 18 + cell);
         BlitOver(bgra, w, h, sysMgr.RenderPreview(SystemIconTarget.ThisPc, hex, FolderMaterial.LiquidGlass, 184), 18 + 3 * cell, 18 + cell);
 
+        return new RawImage(w, h, bgra);
+    }
+
+    private static RawImage BuildEmojiShowcaseSheet(FolderIconRenderer renderer)
+    {
+        string[] emojis = ["★", "♥", "♪", "📷", "🎮", "🔥"];
+        string[] colors = ["#0A84FF", "#EC4899", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444"];
+        const int cell = 190;
+        int w = emojis.Length * cell;
+        int h = 2 * cell;
+        byte[] bgra = new byte[w * h * 4];
+
+        for (int y = 0; y < h; y++)
+        {
+            bool bottom = y >= cell;
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                if (!bottom)
+                {
+                    bgra[i] = 246; bgra[i + 1] = 244; bgra[i + 2] = 242; bgra[i + 3] = 255;
+                }
+                else
+                {
+                    float nx = (float)x / w;
+                    float ny = (float)(y - cell) / cell;
+                    float wave1 = MathF.Exp(-MathF.Pow((ny - (0.32f + 0.18f * MathF.Sin(nx * 13f))) / 0.17f, 2f));
+                    float wave2 = MathF.Exp(-MathF.Pow((ny - (0.72f + 0.16f * MathF.Cos(nx * 11f))) / 0.17f, 2f));
+                    float grid = ((x % 22) == 0 || (y % 22) == 0) ? 0.13f : 0f;
+                    bgra[i] = (byte)Math.Clamp((int)((0.20f + wave1 * 0.65f + wave2 * 0.72f + grid) * 255f), 0, 255);
+                    bgra[i + 1] = (byte)Math.Clamp((int)((0.10f + wave1 * 0.24f + wave2 * 0.76f + grid) * 255f), 0, 255);
+                    bgra[i + 2] = (byte)Math.Clamp((int)((0.09f + wave1 * 0.88f + wave2 * 0.18f + grid) * 255f), 0, 255);
+                    bgra[i + 3] = 255;
+                }
+            }
+        }
+
+        for (int c = 0; c < emojis.Length; c++)
+        {
+            var pStd = MaterialParameters.DefaultFor(FolderMaterial.Standard) with { EmojiGlyph = emojis[c] };
+            var pLg = MaterialParameters.DefaultFor(FolderMaterial.LiquidGlass) with { EmojiGlyph = emojis[c] };
+            BlitOver(bgra, w, h, renderer.RenderPreview(colors[c], FolderMaterial.Standard, 152, pStd), c * cell + 19, 19);
+            BlitOver(bgra, w, h, renderer.RenderPreview(colors[c], FolderMaterial.LiquidGlass, 152, pLg), c * cell + 19, cell + 19);
+        }
         return new RawImage(w, h, bgra);
     }
 

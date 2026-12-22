@@ -42,6 +42,17 @@ public sealed class UniversalIconRenderer
         bool preserveMetallicNeutralDetails = false,
         IconRenderStyleHint styleHint = IconRenderStyleHint.Generic)
     {
+        if (parameters is not null && !string.IsNullOrWhiteSpace(parameters.CustomImagePath) && File.Exists(parameters.CustomImagePath))
+        {
+            try
+            {
+                bool glassRim = MaterialParameters.IsGlassMaterial(material) || material == FolderMaterial.Glossy;
+                RawImage rawPhoto = CustomImageIconRenderer.LoadImageFromFile(parameters.CustomImagePath);
+                return CustomImageIconRenderer.RenderRoundedIcon(rawPhoto, WorkSize, glassRim, preserveFullTransparency: true);
+            }
+            catch { }
+        }
+
         if (material == FolderMaterial.Original)
         {
             return source.Width == WorkSize && source.Height == WorkSize
@@ -178,28 +189,31 @@ public sealed class UniversalIconRenderer
                 }
                 else if (styleHint == IconRenderStyleHint.GlassVessel)
                 {
-                    // Recycle Bin (Empty & Full):
-                    // - Saturated blue arrows: rich DEEP accent color + high opacity so arrows POP instantly!
-                    // - Dark pedestal base (bottom y > 210, darker lum): solid sculpted tinted glass base!
-                    // - Crumpled paper (Full bin): crisp luminous frosted white/tinted glass facets!
-                    // - Basket body: genuinely see-through tinted glass with crisp outer rim!
+                    // Recycle Bin (Empty & Full) — luminous balanced Liquid Glass!
+                    // Arrows & bottom base stay vivid and matched to the user's color (never muddy black/navy).
                     float isArrow = ColorMath.SmoothStep(0.24f, 0.55f, origSat);
                     float isBase = ColorMath.SmoothStep(206f, 214f, y) * (1f - ColorMath.SmoothStep(0.68f, 0.82f, origLum));
                     float isTopRim = (1f - ColorMath.SmoothStep(0f, 12f, dpx)) * (1f - ColorMath.SmoothStep(0.0f, 45f, y));
 
-                    float arrowShade = ColorMath.Clamp01((origLum - 0.25f) * 2.0f);
-                    RgbF arrowCol = ColorMath.Lerp(accentDeep, ColorMath.Lerp(accentMid, accentLight, 0.32f), arrowShade);
-                    RgbF basketCol = ColorMath.Lerp(accentMid, accentLight, origLum * 0.55f - 0.10f);
-                    float paperFacet = (1f - isArrow) * (1f - isBase) * ColorMath.SmoothStep(0.82f, 0.96f, origLum) * ColorMath.SmoothStep(0.01f, 0.10f, edge + 0.04f);
-                    basketCol = ColorMath.Lerp(basketCol, new RgbF(0.96f, 0.99f, 1.0f), paperFacet * 0.62f);
+                    // Luminous vibrant arrows preserving subtle 2-tone folded-ribbon depth without darkening into mud!
+                    float arrowShade = ColorMath.Clamp01((origLum - 0.25f) * 1.9f);
+                    RgbF arrowDark = ColorMath.Lerp(accentMid, accentDeep, 0.25f);
+                    RgbF arrowBright = ColorMath.Lerp(accentMid, accentLight, 0.58f);
+                    RgbF arrowCol = ColorMath.Lerp(arrowDark, arrowBright, arrowShade);
 
-                    RgbF baseCol = ColorMath.DarkenVcm(accentDeep, 0.30f);
+                    RgbF basketCol = ColorMath.Lerp(accentMid, accentLight, origLum * 0.62f + 0.04f);
+                    float paperFacet = (1f - isArrow) * (1f - isBase) * ColorMath.SmoothStep(0.82f, 0.96f, origLum) * ColorMath.SmoothStep(0.01f, 0.10f, edge + 0.04f);
+                    basketCol = ColorMath.Lerp(basketCol, new RgbF(0.97f, 0.99f, 1.0f), paperFacet * 0.58f);
+
+                    // Clean tinted glass base matching the folder's glass bottom rim (no crushed dark strip!)
+                    float baseTopEdge = isBase * (1f - ColorMath.SmoothStep(206f, 218f, y));
+                    RgbF baseCol = ColorMath.Lerp(accentMid, accentLight, 0.22f + baseTopEdge * 0.45f);
 
                     col = basketCol;
-                    col = ColorMath.Lerp(col, baseCol, isBase * 0.92f);
-                    col = ColorMath.Lerp(col, arrowCol, isArrow * 0.97f);
+                    col = ColorMath.Lerp(col, baseCol, isBase * 0.88f);
+                    col = ColorMath.Lerp(col, arrowCol, isArrow * 0.94f);
 
-                    featureAlphaBoost = isArrow * 0.66f + isBase * 0.62f + isTopRim * 0.42f + paperFacet * 0.36f + edge * 0.32f;
+                    featureAlphaBoost = isArrow * 0.52f + isBase * 0.38f + isTopRim * 0.40f + paperFacet * 0.34f + edge * 0.28f;
                 }
                 else if (styleHint is IconRenderStyleHint.DeviceScreen or IconRenderStyleHint.DeviceWithGlobe)
                 {

@@ -79,6 +79,66 @@
                 </StackPanel>
             </Border>
 
+            <!-- Desktop & Explorer Icon Label Font & Shadow -->
+            <Border Style="{StaticResource SurfaceCardStyle}">
+                <StackPanel Spacing="16">
+                    <TextBlock Text="ICON LABEL FONT &amp; SHADOW" Style="{StaticResource SectionEyebrowStyle}" />
+
+                    <!-- Clean Live Preview of Desktop Label -->
+                    <Border
+                        CornerRadius="12"
+                        Padding="18,14"
+                        Background="#1E2330"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1">
+                        <StackPanel Spacing="6" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="36" Foreground="#60A5FA" HorizontalAlignment="Center" />
+                            <TextBlock
+                                x:Name="LabelPreviewText"
+                                Text="My Documents"
+                                Foreground="White"
+                                FontSize="12"
+                                HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnSpacing="14">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Font Family" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Pick a clean font (e.g. Segoe UI Variable Text, Arial, Cascadia Code)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="LabelFontCombo" Width="220" HorizontalAlignment="Right" SelectionChanged="OnLabelPreviewChanged" />
+                    </Grid>
+
+                    <Grid ColumnSpacing="14">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Font Size" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LabelSizeValueText" Text="9 pt" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <Slider x:Name="LabelSizeSlider" Width="180" Minimum="8" Maximum="14" StepFrequency="1" HorizontalAlignment="Right" ValueChanged="OnLabelPreviewChanged" />
+                    </Grid>
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Icon Label Drop Shadow" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Controls subtle text shadow behind Desktop folder names." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="LabelShadowToggle" HorizontalAlignment="Right" OnContent="On" OffContent="Off" Toggled="OnLabelShadowToggled" />
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Apply Label Style" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="14,7" Click="OnApplyLabelStyleClicked" />
+                        <Button Content="Restore Default Font" CornerRadius="8" Padding="14,7" Click="OnRestoreLabelStyleClicked" />
+                    </StackPanel>
+
+                    <TextBlock
+                        Text="Note: Windows applies IconFont (LOGFONTW) fully after signing out and back in. Some modern Windows 11 XAML surfaces keep their built-in font."
+                        FontSize="11.5"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <!-- Future Expansion Modules -->
             <Border Style="{StaticResource SurfaceCardStyle}" Opacity="0.88">
                 <StackPanel Spacing="12">

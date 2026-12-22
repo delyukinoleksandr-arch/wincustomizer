@@ -18,6 +18,7 @@ public sealed class AppServices : IDisposable
     public FolderCustomizationEngine FolderEngine { get; }
     public SystemIconManager SystemIconManager { get; }
     public ShortcutIconManager ShortcutIconManager { get; }
+    public LabelStyleManager LabelStyleManager { get; }
     public WindowsAccentColorService AccentService { get; }
     public GitHubUpdateManager UpdateManager { get; }
 
@@ -39,14 +40,19 @@ public sealed class AppServices : IDisposable
         FolderEngine = new FolderCustomizationEngine(Renderer, ConfigManager, BackupManager);
         SystemIconManager = new SystemIconManager(ConfigManager.DataDirectory);
         ShortcutIconManager = new ShortcutIconManager(ConfigManager.DataDirectory);
+        LabelStyleManager = new LabelStyleManager(ConfigManager.DataDirectory);
         AccentService = new WindowsAccentColorService();
         UpdateManager = new GitHubUpdateManager();
 
         Settings = ConfigManager.Load();
         CurrentAccentHex = WindowsAccentColorService.GetCurrentAccentColorHex();
 
-        // Sync startup toggle UI with actual registry state
+        // Sync startup & Explorer context menu toggles with live registry state
         Settings.StartWithWindows = StartupManager.IsEnabled();
+        if (Settings.EnableExplorerContextMenu && !ContextMenuManager.IsRegistered())
+        {
+            ContextMenuManager.SetEnabled(true);
+        }
 
         if (Settings.SyncWithWindowsAccent)
         {

@@ -59,6 +59,7 @@ public sealed partial class IconsPage : Page
 
         BuildSwatches();
         BuildMaterialCards();
+        BuildEmojiPresets();
         LoadFromGlobalStyle();
 
         // Wire input events AFTER InitializeComponent & initial value assignment
@@ -211,6 +212,109 @@ public sealed partial class IconsPage : Page
         SchedulePreviewRender(immediate: true);
         ScheduleMaterialThumbnailsRender(immediate: true);
         RefreshFoldersListAsync();
+        ConsumePendingFolderFromContextMenu();
+    }
+
+    public void ConsumePendingFolderFromContextMenu()
+    {
+        string? pending = MainWindow.PendingFolderToCustomize;
+        if (string.IsNullOrWhiteSpace(pending) || !Directory.Exists(pending)) return;
+        MainWindow.PendingFolderToCustomize = null;
+
+        var existing = _services.Settings.Folders.FirstOrDefault(f =>
+            string.Equals(Core.Storage.BackupManager.NormalizePath(f.FolderPath), Core.Storage.BackupManager.NormalizePath(pending), StringComparison.OrdinalIgnoreCase));
+
+        if (existing is not null)
+        {
+            LoadFolderForEditing(existing);
+        }
+        else
+        {
+            _editingFolderPath = pending;
+            string name = System.IO.Path.GetFileName(pending.TrimEnd('\\'));
+            if (string.IsNullOrEmpty(name)) name = pending;
+            EditingTargetLabel.Text = $"Context menu: editing \"{name}\"";
+            ApplySelectedBtn.Content = $"Apply to \"{name}\"";
+            SchedulePreviewRender(immediate: true);
+        }
+        _services.RaiseStatus($"Ready to customize: {System.IO.Path.GetFileName(pending.TrimEnd('\\'))}");
+    }
+
+    private void BuildEmojiPresets()
+    {
+        EmojiPresetsGrid.Items.Clear();
+        foreach (var (emoji, name) in EmojiGlyphRenderer.Presets)
+        {
+            var btn = new Button
+            {
+                Content = emoji,
+                Width = 34,
+                Height = 34,
+                Padding = new Thickness(0),
+                Margin = new Thickness(2),
+                CornerRadius = new CornerRadius(7),
+                FontSize = 15,
+                Tag = emoji
+            };
+            ToolTipService.SetToolTip(btn, name);
+            btn.Click += (_, _) => SetEmojiGlyph(emoji);
+            EmojiPresetsGrid.Items.Add(btn);
+        }
+    }
+
+    private void SetEmojiGlyph(string? glyph)
+    {
+        string? clean = string.IsNullOrWhiteSpace(glyph) ? null : glyph.Trim();
+        _selectedParams = _selectedParams with { EmojiGlyph = clean, CustomImagePath = clean is not null ? null : _selectedParams.CustomImagePath };
+        CustomEmojiBox.Text = clean ?? string.Empty;
+        ClearEmojiBtn.Visibility = clean is not null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCustomPhotoUi();
+        SchedulePersistDraft();
+        SchedulePreviewRender(immediate: true);
+        ScheduleMaterialThumbnailsRender(immediate: false);
+    }
+
+    private void UpdateCustomPhotoUi()
+    {
+        bool hasPhoto = !string.IsNullOrWhiteSpace(_selectedParams.CustomImagePath) && File.Exists(_selectedParams.CustomImagePath);
+        ClearPhotoBtn.Visibility = hasPhoto ? Visibility.Visible : Visibility.Collapsed;
+        CustomPhotoLabel.Visibility = hasPhoto ? Visibility.Visible : Visibility.Collapsed;
+        CustomPhotoLabel.Text = hasPhoto ? System.IO.Path.GetFileName(_selectedParams.CustomImagePath) : string.Empty;
+    }
+
+    private void OnApplyCustomEmojiTextClicked(object sender, RoutedEventArgs e)
+    {
+        SetEmojiGlyph(CustomEmojiBox.Text);
+    }
+
+    private void OnClearEmojiClicked(object sender, RoutedEventArgs e)
+    {
+        SetEmojiGlyph(null);
+    }
+
+    private async void OnChooseCustomPhotoClicked(object sender, RoutedEventArgs e)
+    {
+        var win = App.MainWindowInstance;
+        if (win is null) return;
+        string? path = await FolderPickerHelper.PickImageAsync(win);
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        _selectedParams = _selectedParams with { CustomImagePath = path };
+        UpdateCustomPhotoUi();
+        SchedulePersistDraft();
+        SchedulePreviewRender(immediate: true);
+        if (SystemSectionPanel.Visibility == Visibility.Visible) RefreshSystemIconsListAsync();
+        if (AppsSectionPanel.Visibility == Visibility.Visible && _services.Settings.EnableThirdPartyAppIconsBeta) RefreshAppsListAsync(rescanDesktop: false);
+        _services.RaiseStatus($"Loaded photo: {System.IO.Path.GetFileName(path)}");
+    }
+
+    private void OnClearCustomPhotoClicked(object sender, RoutedEventArgs e)
+    {
+        _selectedParams = _selectedParams with { CustomImagePath = null };
+        UpdateCustomPhotoUi();
+        SchedulePersistDraft();
+        SchedulePreviewRender(immediate: true);
+        if (SystemSectionPanel.Visibility == Visibility.Visible) RefreshSystemIconsListAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -403,6 +507,9 @@ public sealed partial class IconsPage : Page
         AberrationSlider.Value = Math.Round(p.Aberration * 100);
         InnerSheetToggle.IsOn = p.ShowInnerSheet;
         InnerSheetGlobalToggle.IsOn = p.ShowInnerSheet;
+        CustomEmojiBox.Text = p.EmojiGlyph ?? string.Empty;
+        ClearEmojiBtn.Visibility = string.IsNullOrWhiteSpace(p.EmojiGlyph) ? Visibility.Collapsed : Visibility.Visible;
+        UpdateCustomPhotoUi();
         UpdateOpticsReadouts();
     }
 
@@ -784,7 +891,13 @@ public sealed partial class IconsPage : Page
         if (mat == _selectedMaterial) return;
 
         _selectedMaterial = mat;
-        _selectedParams = MaterialParameters.DefaultFor(mat);
+        // Preserve user's chosen inner-sheet toggle, emoji symbol & custom photo when switching materials!
+        _selectedParams = MaterialParameters.DefaultFor(mat) with
+        {
+            ShowInnerSheet = _selectedParams.ShowInnerSheet,
+            EmojiGlyph = _selectedParams.EmojiGlyph,
+            CustomImagePath = _selectedParams.CustomImagePath
+        };
         SelectedMaterialDesc.Text = MaterialParameters.Description(mat);
 
         _suppressUiEvents = true;

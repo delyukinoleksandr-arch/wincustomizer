@@ -82,6 +82,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public static string? PendingFolderToCustomize { get; set; }
+
+    public void OpenQuickCustomizeFolder(string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) return;
+
+        PendingFolderToCustomize = folderPath;
+        NavigateTo("icons");
+
+        if (ContentFrame.Content is IconsPage iconsPage)
+        {
+            iconsPage.ConsumePendingFolderFromContextMenu();
+        }
+    }
+
     public void ApplyThemePreference(AppThemePreference theme)
     {
         RootGrid.RequestedTheme = theme switch

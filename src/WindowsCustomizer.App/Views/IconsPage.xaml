@@ -313,6 +313,50 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Emoji Badge (macOS-style monochrome) & Custom Photo -->
+                    <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="SYMBOL / EMOJI &amp; PHOTO" Style="{StaticResource SectionEyebrowStyle}" />
+
+                            <!-- Custom Photo (Pinterest / PNG / JPG / ICO) -->
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Custom photo (replaces icon as rounded squircle)" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Choose Photo…" CornerRadius="7" Padding="12,6" Click="OnChooseCustomPhotoClicked" />
+                                    <Button x:Name="ClearPhotoBtn" Content="Clear" CornerRadius="7" Padding="10,6" Visibility="Collapsed" Click="OnClearCustomPhotoClicked" />
+                                </StackPanel>
+                                <TextBlock x:Name="CustomPhotoLabel" Text="" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                            </StackPanel>
+
+                            <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                            <!-- Monochrome macOS-style Emoji / Symbol Stamp -->
+                            <StackPanel Spacing="8">
+                                <Grid>
+                                    <TextBlock Text="Monochrome folder symbol" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <Button x:Name="ClearEmojiBtn" Content="Clear" FontSize="11" Padding="8,2" CornerRadius="6" HorizontalAlignment="Right" Visibility="Collapsed" Click="OnClearEmojiClicked" />
+                                </Grid>
+
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="CustomEmojiBox" PlaceholderText="Type any emoji (e.g. 🔥 ★ 🎮)" MaxLength="4" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Set" CornerRadius="7" Padding="12,6" Click="OnApplyCustomEmojiTextClicked" />
+                                </Grid>
+
+                                <ItemsControl x:Name="EmojiPresetsGrid">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Simplified One-Click Apply Actions -->
                     <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
                         <StackPanel Spacing="10">

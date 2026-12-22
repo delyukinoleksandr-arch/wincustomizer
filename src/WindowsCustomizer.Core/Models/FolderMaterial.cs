@@ -55,6 +55,12 @@ public sealed record MaterialParameters
     /// <summary>Subtle frosted inner sheet tucked inside the folder so refraction bends visible geometry.</summary>
     public bool ShowInnerSheet { get; init; } = true;
 
+    /// <summary>Optional macOS-style monochrome embossed emoji/symbol stamped onto the front flap.</summary>
+    public string? EmojiGlyph { get; init; } = null;
+
+    /// <summary>Optional path to a custom photo/image file (PNG, JPG, WEBP, BMP, ICO) used instead of the folder icon.</summary>
+    public string? CustomImagePath { get; init; } = null;
+
     public static MaterialParameters DefaultFor(FolderMaterial material) => material switch
     {
         FolderMaterial.LiquidGlass => new MaterialParameters

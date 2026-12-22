@@ -22,6 +22,7 @@ public sealed partial class SettingsPage : Page
         _loading = true;
         StartWithWindowsToggle.IsOn = StartupManager.IsEnabled();
         MinimizeToTrayToggle.IsOn = _services.Settings.MinimizeToTray;
+        ContextMenuToggle.IsOn = ContextMenuManager.IsRegistered();
         DataPathText.Text = _services.ConfigManager.DataDirectory;
         RefreshBackupStats();
         _loading = false;
@@ -51,6 +52,17 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         _services.Settings.MinimizeToTray = MinimizeToTrayToggle.IsOn;
         _services.SaveSettings();
+    }
+
+    private void OnContextMenuToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        bool ok = ContextMenuManager.SetEnabled(ContextMenuToggle.IsOn);
+        _services.Settings.EnableExplorerContextMenu = ContextMenuToggle.IsOn && ok;
+        _services.SaveSettings();
+        _services.RaiseStatus(ok
+            ? (ContextMenuToggle.IsOn ? "Added right-click \"Customize with Windows Customizer…\" to Explorer." : "Removed Explorer right-click menu entry.")
+            : "Could not update Explorer context menu.");
     }
 
     private void OnOpenDataFolderClicked(object sender, RoutedEventArgs e)

@@ -96,6 +96,17 @@ public sealed class SystemIconManager
 
     private RawImage RenderMaster256(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters? parameters)
     {
+        if (parameters is not null && !string.IsNullOrWhiteSpace(parameters.CustomImagePath) && File.Exists(parameters.CustomImagePath))
+        {
+            try
+            {
+                bool glassRim = MaterialParameters.IsGlassMaterial(material) || material == FolderMaterial.Glossy;
+                RawImage rawPhoto = CustomImageIconRenderer.LoadImageFromFile(parameters.CustomImagePath);
+                return CustomImageIconRenderer.RenderRoundedIcon(rawPhoto, 256, glassRim, preserveFullTransparency: true);
+            }
+            catch { }
+        }
+
         if (material == FolderMaterial.Original)
         {
             return GetBaseIcon(target);
@@ -225,7 +236,8 @@ public sealed class SystemIconManager
 
     public FolderOperationResult Apply(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters? parameters = null, string? previousIconPath = null)
     {
-        if (material == FolderMaterial.Original)
+        bool hasCustomPhoto = parameters is not null && !string.IsNullOrWhiteSpace(parameters.CustomImagePath) && File.Exists(parameters.CustomImagePath);
+        if (material == FolderMaterial.Original && !hasCustomPhoto)
         {
             return Restore(target, previousIconPath);
         }

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.App.Views;
@@ -23,7 +24,85 @@ public sealed partial class AppearancePage : Page
         SelectByTag(BackdropCombo, _services.Settings.Backdrop.ToString());
         SelectByTag(DefaultMaterialCombo, _services.Settings.GlobalMaterial.ToString());
         GlobalSyncToggle.IsOn = _services.Settings.SyncWithWindowsAccent;
+
+        PopulateLabelFonts();
+        var (font, pt, shadow) = _services.LabelStyleManager.GetCurrent();
+        LabelFontCombo.SelectedItem = LabelFontCombo.Items.OfType<string>().FirstOrDefault(f => string.Equals(f, font, StringComparison.OrdinalIgnoreCase)) ?? "Segoe UI";
+        LabelSizeSlider.Value = pt;
+        LabelShadowToggle.IsOn = shadow;
         _loading = false;
+        UpdateLabelPreview();
+    }
+
+    private void PopulateLabelFonts()
+    {
+        if (LabelFontCombo.Items.Count > 0) return;
+        string[] preferred =
+        [
+            "Segoe UI Variable Text",
+            "Segoe UI Variable Display",
+            "Segoe UI",
+            "Arial",
+            "Calibri",
+            "Consolas",
+            "Cascadia Code",
+            "Verdana",
+            "Tahoma",
+            "Georgia",
+            "SF Pro Display",
+            "SF Pro Text",
+            "Inter",
+            "Roboto",
+            "Helvetica Neue"
+        ];
+        foreach (string f in preferred)
+        {
+            LabelFontCombo.Items.Add(f);
+        }
+    }
+
+    private void UpdateLabelPreview()
+    {
+        string face = LabelFontCombo.SelectedItem as string ?? "Segoe UI";
+        int pt = (int)Math.Round(LabelSizeSlider.Value);
+        LabelSizeValueText.Text = $"{pt} pt";
+        try { LabelPreviewText.FontFamily = new FontFamily(face); } catch { }
+        LabelPreviewText.FontSize = pt * 1.33;
+        LabelPreviewText.Opacity = LabelShadowToggle.IsOn ? 1.0 : 0.90;
+    }
+
+    private void OnLabelPreviewChanged(object sender, object e)
+    {
+        if (_loading) return;
+        UpdateLabelPreview();
+    }
+
+    private void OnLabelShadowToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        UpdateLabelPreview();
+    }
+
+    private void OnApplyLabelStyleClicked(object sender, RoutedEventArgs e)
+    {
+        string face = LabelFontCombo.SelectedItem as string ?? "Segoe UI";
+        int pt = (int)Math.Round(LabelSizeSlider.Value);
+        bool shadow = LabelShadowToggle.IsOn;
+        var (ok, msg) = _services.LabelStyleManager.Apply(face, pt, shadow);
+        _services.RaiseStatus(msg);
+    }
+
+    private void OnRestoreLabelStyleClicked(object sender, RoutedEventArgs e)
+    {
+        var (ok, msg) = _services.LabelStyleManager.RestoreDefaults();
+        _loading = true;
+        var (font, pt, shadow) = _services.LabelStyleManager.GetCurrent();
+        LabelFontCombo.SelectedItem = LabelFontCombo.Items.OfType<string>().FirstOrDefault(f => string.Equals(f, font, StringComparison.OrdinalIgnoreCase)) ?? "Segoe UI";
+        LabelSizeSlider.Value = pt;
+        LabelShadowToggle.IsOn = shadow;
+        _loading = false;
+        UpdateLabelPreview();
+        _services.RaiseStatus(msg);
     }
 
     private static void SelectByTag(ComboBox combo, string tag)

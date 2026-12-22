@@ -35,4 +35,24 @@ public static class FolderPickerHelper
         var file = await picker.PickSingleFileAsync();
         return file?.Path;
     }
+
+    public static async Task<string?> PickImageAsync(Window ownerWindow)
+    {
+        var picker = new FileOpenPicker
+        {
+            SuggestedStartLocation = PickerLocationId.PicturesLibrary
+        };
+        picker.FileTypeFilter.Add(".png");
+        picker.FileTypeFilter.Add(".jpg");
+        picker.FileTypeFilter.Add(".jpeg");
+        picker.FileTypeFilter.Add(".webp");
+        picker.FileTypeFilter.Add(".bmp");
+        picker.FileTypeFilter.Add(".ico");
+
+        IntPtr hwnd = WindowNative.GetWindowHandle(ownerWindow);
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
 }

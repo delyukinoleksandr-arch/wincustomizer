@@ -40,6 +40,16 @@
 
                     <Grid>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Explorer Right-Click Menu" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Adds &quot;Customize with Windows Customizer…&quot; when right-clicking any folder in Windows Explorer." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" MaxWidth="580" HorizontalAlignment="Left" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="ContextMenuToggle" HorizontalAlignment="Right" OnContent="On" OffContent="Off" Toggled="OnContextMenuToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="Language" FontSize="14" FontWeight="Medium" />
                             <TextBlock Text="Additional localizations will be added in future releases." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>

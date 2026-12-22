@@ -22,15 +22,28 @@ public sealed class FolderIconRenderer
     /// <summary>Renders a 512x512 master image for the requested color, material, and optical parameters.</summary>
     public RawImage RenderMaster512(string colorHex, FolderMaterial material, MaterialParameters? parameters = null)
     {
+        MaterialParameters p = parameters ?? MaterialParameters.DefaultFor(material);
+
+        // If user selected a custom photo/image (e.g., from Pinterest), render it cleanly as a rounded icon
+        if (!string.IsNullOrWhiteSpace(p.CustomImagePath) && File.Exists(p.CustomImagePath))
+        {
+            try
+            {
+                bool glassRim = MaterialParameters.IsGlassMaterial(material) || material == FolderMaterial.Glossy;
+                RawImage rawPhoto = CustomImageIconRenderer.LoadImageFromFile(p.CustomImagePath);
+                return CustomImageIconRenderer.RenderRoundedIcon(rawPhoto, SystemFolderAssetProvider.RenderSize, glassRim, preserveFullTransparency: true);
+            }
+            catch { }
+        }
+
         if (material == FolderMaterial.Original)
         {
             return _assets.Original512;
         }
 
         RgbF baseColor = ColorMath.ParseHexOrDefault(colorHex, "#0078D4");
-        MaterialParameters p = parameters ?? MaterialParameters.DefaultFor(material);
 
-        return material switch
+        RawImage rendered = material switch
         {
             FolderMaterial.Standard => RenderSurface(baseColor, material, p),
             FolderMaterial.Matte => RenderSurface(baseColor, material, p),
@@ -41,12 +54,110 @@ public sealed class FolderIconRenderer
             FolderMaterial.ClearGlass => LiquidGlassMaterialEngine.RenderGlass(_assets, baseColor, material, p),
             _ => RenderSurface(baseColor, FolderMaterial.Standard, p)
         };
+
+        // macOS Tahoe-inspired monochrome embossed/engraved emoji stamped onto the front flap
+        if (!string.IsNullOrWhiteSpace(p.EmojiGlyph))
+        {
+            ApplyMonochromeEmojiStamp(rendered, p.EmojiGlyph, baseColor, material, (float)p.Translucency);
+        }
+
+        return rendered;
+    }
+
+    /// <summary>
+    /// Stamps a crisp monochrome macOS-style engraved/embossed emoji directly onto the front flap.
+    /// - Opaque styles: subtly darker tone of the folder color + whisper bottom bevel highlight.
+    /// - Glass styles: translucent tinted monochrome glass glyph matching folder color so wallpaper breathes through!
+    /// </summary>
+    private static void ApplyMonochromeEmojiStamp(RawImage img, string glyph, RgbF baseColor, FolderMaterial material, float translucency)
+    {
+        const int glyphSize = 188;
+        float[]? mask = EmojiGlyphRenderer.RenderGlyphMask(glyph, glyphSize);
+        if (mask is null) return;
+
+        bool isGlass = MaterialParameters.IsGlassMaterial(material);
+        bool isClear = material == FolderMaterial.ClearGlass;
+
+        var hsl = ColorMath.ToHsl(baseColor);
+        // Slightly darker harmonious monochrome tint (exactly like macOS Tahoe engraved folder badges)
+        RgbF glyphFill = isGlass
+            ? ColorMath.FromHsl(new HslColor(hsl.H, MathF.Min(hsl.S * 1.05f, 0.90f), Math.Clamp(hsl.L * 0.72f + 0.08f, 0.22f, 0.85f)))
+            : ColorMath.FromHsl(new HslColor(hsl.H, ColorMath.Clamp01(hsl.S * 1.08f), Math.Clamp(hsl.L * 0.62f, 0.12f, 0.70f)));
+
+        // Subtle luminous rim/emboss highlight on lower edge of the engraved glyph
+        RgbF embossRim = ColorMath.Lerp(glyphFill, new RgbF(1f, 1f, 1f), isGlass ? 0.72f : 0.45f);
+
+        float baseOpacity = isGlass
+            ? Math.Clamp(ColorMath.Lerp(0.66f, 0.34f, translucency) * (isClear ? 0.85f : 1.0f), 0.28f, 0.68f)
+            : 0.78f;
+
+        // Center horizontally on the folder, vertically centered inside the front flap (y=128..406 => center ~267)
+        int ox = (img.Width - glyphSize) / 2;
+        int oy = 268 - glyphSize / 2;
+
+        for (int gy = 0; gy < glyphSize; gy++)
+        {
+            int dy = oy + gy;
+            if (dy < 0 || dy >= img.Height) continue;
+            for (int gx = 0; gx < glyphSize; gx++)
+            {
+                int dx = ox + gx;
+                if (dx < 0 || dx >= img.Width) continue;
+
+                float gCov = mask[gy * glyphSize + gx];
+                // Crisp subtle engraved edge highlight 2px below the glyph
+                float rimSrc = (gy >= 2 && gy < glyphSize) ? mask[(gy - 2) * glyphSize + gx] : 0f;
+                float rimCov = ColorMath.Clamp01(rimSrc - gCov);
+
+                if (gCov <= 0.01f && rimCov <= 0.01f) continue;
+
+                int pi = (dy * img.Width + dx) * 4;
+                float da = img.Bgra[pi + 3] / 255f;
+                float db = img.Bgra[pi] / 255f;
+                float dg = img.Bgra[pi + 1] / 255f;
+                float dr = img.Bgra[pi + 2] / 255f;
+
+                RgbF dstCol = new(dr, dg, db);
+                float outA = da;
+
+                if (rimCov > 0.01f)
+                {
+                    float ra = rimCov * (isGlass ? 0.34f : 0.26f);
+                    dstCol = ColorMath.Screen(dstCol, embossRim, ra);
+                    if (isGlass) outA = ColorMath.Clamp01(outA + ra * 0.24f);
+                }
+
+                if (gCov > 0.01f)
+                {
+                    float sa = gCov * baseOpacity;
+                    float nextA = isGlass ? ColorMath.Clamp01(outA + sa * 0.55f) : outA;
+                    if (isGlass)
+                    {
+                        dstCol = ColorMath.Lerp(dstCol, glyphFill, sa * 0.85f);
+                    }
+                    else
+                    {
+                        dstCol = ColorMath.Lerp(dstCol, glyphFill, sa);
+                    }
+                    outA = nextA;
+                }
+
+                var (r, g, b) = ColorMath.ToBytes(ColorMath.Clamp(dstCol));
+                img.Bgra[pi] = b;
+                img.Bgra[pi + 1] = g;
+                img.Bgra[pi + 2] = r;
+                img.Bgra[pi + 3] = (byte)Math.Clamp((int)MathF.Round(outA * 255f), 0, 255);
+            }
+        }
     }
 
     /// <summary>Renders a crisp preview image at the requested square size (e.g., 256, 128, 64, 48, 32, 16).</summary>
     public RawImage RenderPreview(string colorHex, FolderMaterial material, int size, MaterialParameters? parameters = null)
     {
-        if (material == FolderMaterial.Original && size == 256)
+        bool hasCustomOverlay = parameters is not null &&
+            (!string.IsNullOrWhiteSpace(parameters.CustomImagePath) || !string.IsNullOrWhiteSpace(parameters.EmojiGlyph));
+
+        if (!hasCustomOverlay && material == FolderMaterial.Original && size == 256)
         {
             return _assets.Original256;
         }
@@ -58,11 +169,14 @@ public sealed class FolderIconRenderer
     /// <summary>Generates a spec-compliant multi-resolution Windows ICO file byte array.</summary>
     public byte[] RenderIcoBytes(string colorHex, FolderMaterial material, MaterialParameters? parameters = null)
     {
+        bool hasCustomOverlay = parameters is not null &&
+            (!string.IsNullOrWhiteSpace(parameters.CustomImagePath) || !string.IsNullOrWhiteSpace(parameters.EmojiGlyph));
+
         RawImage master = RenderMaster512(colorHex, material, parameters);
         var frames = new List<RawImage>(IcoEncoder.StandardSizes.Length);
         foreach (int sz in IcoEncoder.StandardSizes)
         {
-            if (material == FolderMaterial.Original && sz == 256)
+            if (!hasCustomOverlay && material == FolderMaterial.Original && sz == 256)
             {
                 frames.Add(_assets.Original256);
             }

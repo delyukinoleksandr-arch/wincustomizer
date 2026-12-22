@@ -62,7 +62,8 @@ public sealed class FolderCustomizationEngine
         if (IsProtectedSystemPath(normalized))
             return new FolderOperationResult(false, normalized, "Protected Windows system folders cannot be customized in this release.");
 
-        if (material == FolderMaterial.Original)
+        bool hasCustomPhoto = parameters is not null && !string.IsNullOrWhiteSpace(parameters.CustomImagePath) && File.Exists(parameters.CustomImagePath);
+        if (material == FolderMaterial.Original && !hasCustomPhoto && string.IsNullOrWhiteSpace(parameters?.EmojiGlyph))
         {
             return RestoreFolder(normalized, previousIconPath, refreshShellImmediately);
         }
