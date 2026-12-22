@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v0.1.1)'
+        description: 'Release tag (e.g. v0.6.0)'
         required: true
         type: string
 
@@ -28,6 +28,14 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
       - name: Resolve version tag
         id: ver
         shell: pwsh
@@ -45,17 +53,38 @@ jobs:
             -c Release -p:Platform=x64 -r win-x64 -p:Version=${{ steps.ver.outputs.version }} `
             -o publish\WindowsCustomizer
 
-      - name: Package ZIP and compute SHA-256
+      - name: Build Setup Installer (Inno Setup 6)
+        id: setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = (Get-Command iscc).Source }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & $iscc `
+            "/DMyAppVersion=${{ steps.ver.outputs.version }}" `
+            "/DPublishDir=${{ github.workspace }}\publish\WindowsCustomizer" `
+            "/DOutputDir=${{ github.workspace }}\dist" `
+            "installer\WindowsCustomizer.iss"
+          $setupName = "WindowsCustomizer-v${{ steps.ver.outputs.version }}-Setup.exe"
+          $setupPath = "dist\$setupName"
+          $setupHash = (Get-FileHash -Path $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$setupPath.sha256" -Value "$setupHash  $setupName" -Encoding ASCII
+          "exe=$setupPath" >> $env:GITHUB_OUTPUT
+          "sha256=$setupHash" >> $env:GITHUB_OUTPUT
+          Write-Host "Setup SHA-256: $setupHash"
+
+      - name: Package Portable ZIP and compute SHA-256
         id: pkg
         shell: pwsh
         run: |
           $zipName = "WindowsCustomizer-${{ steps.ver.outputs.tag }}-win-x64.zip"
-          Compress-Archive -Path "publish\WindowsCustomizer\*" -DestinationPath $zipName -CompressionLevel Optimal
-          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -Path "$zipName.sha256" -Value "$hash  $zipName" -Encoding ASCII
-          "zip=$zipName" >> $env:GITHUB_OUTPUT
+          $zipPath = "dist\$zipName"
+          Compress-Archive -Path "publish\WindowsCustomizer\*" -DestinationPath $zipPath -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zipPath.sha256" -Value "$hash  $zipName" -Encoding ASCII
+          "zip=$zipPath" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
-          Write-Host "SHA-256: $hash"
+          Write-Host "ZIP SHA-256: $hash"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -65,5 +94,7 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
+            ${{ steps.setup.outputs.exe }}
+            ${{ steps.setup.outputs.exe }}.sha256
             ${{ steps.pkg.outputs.zip }}
             ${{ steps.pkg.outputs.zip }}.sha256

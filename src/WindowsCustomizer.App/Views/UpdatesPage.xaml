@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.5.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.6.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.5.0 — Complete Apply-to-All &amp; Restore-All Fixes + Multi-Language Support&#x0a;• Fixed &quot;Apply to All&quot; to include ALL visible Desktop folders alongside tracked folders, system icons, and enabled app shortcuts&#x0a;• Fixed &quot;Restore All&quot; across Folders and Settings to reset ALL Desktop folders, backup entries, system icons (including Recycle Bin Default!), and app shortcuts&#x0a;• Single clean shell/Desktop association refresh after bulk operations so icons update reliably without stale cache leftovers&#x0a;• Added live multi-language selector in Settings: English (US), Українська, Deutsch, Español, Polski — updates UI and right-click menu immediately"
+                        Text="v0.6.0 — Official Windows Installer (Setup.exe) &amp; Clean Uninstaller&#x0a;• Zero-admin per-user WindowsCustomizer-v0.6.0-Setup.exe installer with English, Українська, Deutsch, Español &amp; Polski&#x0a;• Adds Start Menu shortcut, optional Desktop shortcut, and standard Windows Settings → Apps uninstall entry&#x0a;• Full automatic --uninstall-cleanup restores all folders, system icons (incl. Recycle Bin), app shortcuts, desktop font, context menu &amp; Startup key on uninstall&#x0a;• In-app updater now prefers Setup.exe, verifies SHA-256, and offers one-click Install Now"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

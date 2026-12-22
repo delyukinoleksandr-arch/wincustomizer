@@ -28,7 +28,7 @@ public partial class App : Application
         string[] cmdArgs = Environment.GetCommandLineArgs();
         var (mode, arg1, arg2) = ParseCommandLine(cmdArgs);
         bool isHeadlessQuick = mode is "QUICK_COLOR" or "QUICK_MATERIAL" or "QUICK_EMOJI" or "QUICK_RESTORE"
-            or "QUICK_SHORTCUT_APPLY" or "QUICK_SHORTCUT_RESTORE";
+            or "QUICK_SHORTCUT_APPLY" or "QUICK_SHORTCUT_RESTORE" or "UNINSTALL_CLEANUP";
 
         string ipcPayload = mode switch
         {
@@ -49,17 +49,32 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(true, "Local\\WindowsCustomizer_SingleInstance", out bool isFirstInstance);
         if (!isFirstInstance)
         {
-            SendIpcCommand(ipcPayload);
+            if (mode == "UNINSTALL_CLEANUP")
+            {
+                SendIpcCommand("UNINSTALL_CLEANUP");
+                Thread.Sleep(1500);
+            }
+            else
+            {
+                SendIpcCommand(ipcPayload);
+            }
             Exit();
             return;
         }
 
         Services = new AppServices();
 
-        // Execute headless Explorer right-click quick actions immediately without flashing the UI window
+        // Execute headless cleanup / Explorer right-click quick actions without flashing the UI window
         if (isHeadlessQuick)
         {
-            ExecuteQuickCommand(ipcPayload, Services);
+            if (mode == "UNINSTALL_CLEANUP")
+            {
+                RunFullUninstallCleanup(Services);
+            }
+            else
+            {
+                ExecuteQuickCommand(ipcPayload, Services);
+            }
             Services.Dispose();
             _singleInstanceMutex.ReleaseMutex();
             _singleInstanceMutex.Dispose();
@@ -109,6 +124,8 @@ public partial class App : Application
         for (int i = 1; i < args.Length; i++)
         {
             string flag = args[i];
+            if (string.Equals(flag, "--uninstall-cleanup", StringComparison.OrdinalIgnoreCase))
+                return ("UNINSTALL_CLEANUP", "", "");
             if (string.Equals(flag, "--customize-folder", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 return ("CUSTOMIZE_FOLDER", Clean(args[i + 1]), "");
             if (string.Equals(flag, "--customize-shortcut", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
@@ -185,6 +202,20 @@ public partial class App : Application
         catch { }
     }
 
+    private static void RunFullUninstallCleanup(AppServices services)
+    {
+        try
+        {
+            // Restore all folders, system icons (incl. Recycle Bin Default), and app shortcuts
+            services.RestoreEverythingAsync().GetAwaiter().GetResult();
+        }
+        catch { }
+        try { services.LabelStyleManager.RestoreDefaults(); } catch { }
+        try { WindowsCustomizer.Core.Integration.ContextMenuManager.SetEnabled(false); } catch { }
+        try { WindowsCustomizer.Core.Integration.StartupManager.SetEnabled(false); } catch { }
+        try { WindowsCustomizer.Core.Integration.ExplorerCacheRefresher.NotifyAssociationsChanged(); } catch { }
+    }
+
     private void StartIpcServer()
     {
         _ipcCts = new CancellationTokenSource();
@@ -200,6 +231,13 @@ public partial class App : Application
                     using var reader = new StreamReader(server);
                     string? line = await reader.ReadLineAsync(token);
                     if (string.IsNullOrWhiteSpace(line)) continue;
+
+                    if (string.Equals(line, "UNINSTALL_CLEANUP", StringComparison.Ordinal))
+                    {
+                        RunFullUninstallCleanup(Services);
+                        _window?.DispatcherQueue.TryEnqueue(ExitApplication);
+                        break;
+                    }
 
                     if (line.StartsWith("QUICK_COLOR:", StringComparison.Ordinal)
                         || line.StartsWith("QUICK_MATERIAL:", StringComparison.Ordinal)

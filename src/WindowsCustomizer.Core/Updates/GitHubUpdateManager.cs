@@ -11,7 +11,7 @@ namespace WindowsCustomizer.Core.Updates;
 /// </summary>
 public sealed class GitHubUpdateManager
 {
-    public const string CurrentAppVersion = "0.5.0";
+    public const string CurrentAppVersion = "0.6.0";
     public const string DefaultRepository = "delyukinoleksandr-arch/wincustomizer";
 
     private readonly HttpClient _http;
@@ -69,23 +69,31 @@ public sealed class GitHubUpdateManager
 
             if (root.TryGetProperty("assets", out var assetsProp) && assetsProp.ValueKind == JsonValueKind.Array)
             {
+                // Prefer Setup.exe installer first, then MSIX, then portable ZIP
+                JsonElement? chosen = null;
+                int bestPriority = 0;
                 foreach (var asset in assetsProp.EnumerateArray())
                 {
                     string name = asset.TryGetProperty("name", out var aName) ? aName.GetString() ?? "" : "";
-                    string dlUrl = asset.TryGetProperty("browser_download_url", out var aUrl) ? aUrl.GetString() ?? "" : "";
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                        || name.EndsWith(".msix", StringComparison.OrdinalIgnoreCase)
-                        || name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    int priority = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? 3
+                        : name.EndsWith(".msix", StringComparison.OrdinalIgnoreCase) ? 2
+                        : name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    if (priority > bestPriority)
                     {
-                        info.InstallerDownloadUrl = dlUrl;
-                        if (asset.TryGetProperty("size", out var sz)) info.InstallerSizeBytes = sz.GetInt64();
-                        // GitHub modern release API exposes "digest": "sha256:..."
-                        if (asset.TryGetProperty("digest", out var dig) && dig.GetString() is string ds
-                            && ds.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                        {
-                            info.ExpectedSha256 = ds["sha256:".Length..].Trim();
-                        }
-                        break;
+                        bestPriority = priority;
+                        chosen = asset;
+                    }
+                }
+
+                if (chosen is { } picked)
+                {
+                    string dlUrl = picked.TryGetProperty("browser_download_url", out var aUrl) ? aUrl.GetString() ?? "" : "";
+                    info.InstallerDownloadUrl = dlUrl;
+                    if (picked.TryGetProperty("size", out var sz)) info.InstallerSizeBytes = sz.GetInt64();
+                    if (picked.TryGetProperty("digest", out var dig) && dig.GetString() is string ds
+                        && ds.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        info.ExpectedSha256 = ds["sha256:".Length..].Trim();
                     }
                 }
             }

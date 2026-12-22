@@ -167,6 +167,24 @@ public sealed partial class UpdatesPage : Page
                 StatusBadgeText.Text = "Verified & Ready";
                 try
                 {
+                    if (filePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var confirm = new ContentDialog
+                        {
+                            Title = $"Install Windows Customizer v{info.LatestVersion}?",
+                            Content = "The installer passed SHA-256 verification. Click Install Now to close the app and run Setup.",
+                            PrimaryButtonText = "Install Now",
+                            CloseButtonText = "Open Folder",
+                            DefaultButton = ContentDialogButton.Primary,
+                            XamlRoot = XamlRoot
+                        };
+                        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                        {
+                            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
+                            ((App)Application.Current).RequestExit();
+                            return;
+                        }
+                    }
                     Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
                 }
                 catch { }

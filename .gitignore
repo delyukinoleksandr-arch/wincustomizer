@@ -3,6 +3,9 @@
 **/obj/
 WindowsCustomizer/
 releases/
+dist/
+publish/
+*-Setup.exe
 *.lnk
 *.zip
 *.sha256
