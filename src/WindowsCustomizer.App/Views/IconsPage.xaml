@@ -19,8 +19,8 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Folders" Style="{StaticResource PageTitleStyle}" />
-                    <TextBlock Text="Select a folder to give it its own color, style, symbol, or photo without affecting other folders or system icons." Style="{StaticResource PageSubtitleStyle}" />
+                    <TextBlock x:Name="FoldersTitleText" Text="Folders" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock x:Name="FoldersSubtitleText" Text="Customize any folder individually, or turn on &quot;Apply to all&quot; to update all Desktop folders, tracked folders, and system icons together." Style="{StaticResource PageSubtitleStyle}" />
                 </StackPanel>
 
                 <StackPanel
@@ -31,6 +31,7 @@
                     Spacing="8"
                     VerticalAlignment="Center">
                     <Button
+                        x:Name="AddFolderHeaderBtn"
                         Content="Add Folder…"
                         Style="{StaticResource AccentButtonStyle}"
                         CornerRadius="8"
@@ -44,6 +45,7 @@
                         <FontIcon Glyph="&#xE72C;" FontSize="14" />
                     </Button>
                     <Button
+                        x:Name="RestoreAllHeaderBtn"
                         Content="Restore All"
                         CornerRadius="8"
                         Padding="12,7"
@@ -164,7 +166,7 @@
                                         Padding="10,0"
                                         VerticalAlignment="Stretch">
                                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <TextBlock Text="Apply to all" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="ApplyToAllLabel" Text="Apply to all" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
                                             <ToggleSwitch x:Name="ApplyToAllToggle" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Border>
@@ -178,18 +180,18 @@
                                         ToolTipService.ToolTip="Pick any folder, app shortcut, or photo to apply this exact design">
                                         <DropDownButton.Flyout>
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                                <MenuFlyoutItem Text="Choose Folder…" Click="OnChooseFolderAndApplyClicked">
+                                                <MenuFlyoutItem x:Name="ChooseFolderMenuItem" Text="Choose Folder…" Click="OnChooseFolderAndApplyClicked">
                                                     <MenuFlyoutItem.Icon>
                                                         <FontIcon Glyph="&#xE8B7;" />
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
-                                                <MenuFlyoutItem Text="Choose App (.lnk)…" Click="OnChooseAppAndApplyClicked">
+                                                <MenuFlyoutItem x:Name="ChooseAppMenuItem" Text="Choose App (.lnk)…" Click="OnChooseAppAndApplyClicked">
                                                     <MenuFlyoutItem.Icon>
                                                         <FontIcon Glyph="&#xE7F4;" />
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
                                                 <MenuFlyoutSeparator />
-                                                <MenuFlyoutItem Text="Choose Photo…" Click="OnChooseCustomPhotoClicked">
+                                                <MenuFlyoutItem x:Name="ChoosePhotoMenuItem" Text="Choose Photo…" Click="OnChooseCustomPhotoClicked">
                                                     <MenuFlyoutItem.Icon>
                                                         <FontIcon Glyph="&#xEB9F;" />
                                                     </MenuFlyoutItem.Icon>
@@ -221,12 +223,12 @@
                     <!-- My Customized Folders List -->
                     <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="MY FOLDERS" Style="{StaticResource SectionEyebrowStyle}" />
+                            <TextBlock x:Name="MyFoldersEyebrow" Text="MY FOLDERS" Style="{StaticResource SectionEyebrowStyle}" />
 
                             <StackPanel x:Name="EmptyFoldersPanel" Spacing="8" Padding="0,18" HorizontalAlignment="Center">
                                 <FontIcon Glyph="&#xE8B7;" FontSize="28" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="No customized folders yet" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                <TextBlock Text="Click &quot;Add Folder…&quot; or right-click any folder in Explorer → &quot;Customize with Windows Customizer…&quot;." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                                <TextBlock x:Name="EmptyFoldersTitle" Text="No customized folders yet" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock x:Name="EmptyFoldersDesc" Text="Click &quot;Add Folder…&quot;, &quot;Choose ▾&quot;, or turn on &quot;Apply to all&quot; to style all your Desktop folders at once." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
                             </StackPanel>
 
                             <StackPanel x:Name="FoldersListPanel" Spacing="8" />
@@ -251,9 +253,9 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Color" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ColorSectionLabel" Text="Color" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <TextBlock Text="Accent Sync" FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="AccentSyncLabel" Text="Accent Sync" FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <ToggleSwitch x:Name="SyncAccentToggle" OnContent="" OffContent="" MinWidth="0" />
                                 </StackPanel>
                             </Grid>
@@ -315,7 +317,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Style" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StyleSectionLabel" Text="Style" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock x:Name="SelectedMaterialDesc" Grid.Column="1" Text="Liquid Glass" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
                             <GridView x:Name="MaterialGrid" SelectionMode="Single" IsItemClickEnabled="False">
@@ -336,8 +338,8 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Show Files Inside" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Clean white sheet peeking from the folder" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="FilesInsideTitle" Text="Show Files Inside" FontSize="13.5" FontWeight="SemiBold" />
+                                <TextBlock x:Name="FilesInsideDesc" Text="Clean white sheet peeking from the folder" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleSwitch x:Name="FilesInsideToggle" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" />
                         </Grid>
@@ -351,7 +353,7 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Symbol or Photo" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock x:Name="OverlaySectionLabel" Text="Symbol or Photo" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <Border
                                     Grid.Column="1"
                                     HorizontalAlignment="Right"

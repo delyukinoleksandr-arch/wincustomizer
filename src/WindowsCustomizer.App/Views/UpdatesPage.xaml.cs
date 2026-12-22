@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Updates;
 
 namespace WindowsCustomizer.App.Views;
@@ -15,12 +16,32 @@ public sealed partial class UpdatesPage : Page
         _services = App.Services;
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += (_, _) => Localizer.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void ApplyLocalization()
+    {
+        UpdatesTitleText.Text = Localizer.T("upd_title");
+        UpdatesSubtitleText.Text = Localizer.T("upd_subtitle");
+        InstalledVersionText.Text = Localizer.T("upd_installed", GitHubUpdateManager.CurrentAppVersion);
+        CheckButton.Content = Localizer.T("upd_check_now");
+        DownloadVerifyButton.Content = Localizer.T("upd_install");
+        AutoCheckTitleText.Text = Localizer.T("upd_auto_check");
+        AutoCheckDescText.Text = Localizer.T("upd_auto_check_desc");
+        AutoCheckToggle.OnContent = Localizer.T("on");
+        AutoCheckToggle.OffContent = Localizer.T("off");
+        WhatsNewHeader.Text = Localizer.T("upd_whats_new");
+        OpenReleasePageButton.Content = Localizer.T("upd_view_github");
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         _loading = true;
-        InstalledVersionText.Text = $"Installed: v{GitHubUpdateManager.CurrentAppVersion}";
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
         AutoCheckToggle.IsOn = _services.Settings.CheckUpdatesOnStartup;
         _loading = false;
 

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.System;
 using Windows.UI;
 using WindowsCustomizer.App.Helpers;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Rendering;
 using WindowsCustomizer.Core.Storage;
@@ -95,6 +96,8 @@ public sealed partial class IconsPage : Page
     {
         _pageActive = true;
         _services.AccentColorChanged += OnAccentChanged;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
 
         _suppressUiEvents = true;
         ApplyToAllToggle.IsOn = _services.Settings.ApplyToAllMode;
@@ -116,6 +119,7 @@ public sealed partial class IconsPage : Page
     {
         _pageActive = false;
         _services.AccentColorChanged -= OnAccentChanged;
+        Localizer.LanguageChanged -= OnLanguageChanged;
         _previewDebounceTimer?.Stop();
         _thumbsDebounceTimer?.Stop();
         _saveDebounceTimer?.Stop();
@@ -387,6 +391,43 @@ public sealed partial class IconsPage : Page
         RefreshFoldersListAsync();
     }
 
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void ApplyLocalization()
+    {
+        FoldersTitleText.Text = Localizer.T("folders_title");
+        FoldersSubtitleText.Text = Localizer.T("folders_subtitle");
+        AddFolderHeaderBtn.Content = Localizer.T("btn_add_folder");
+        RestoreAllHeaderBtn.Content = Localizer.T("btn_restore_all");
+        ApplyToAllLabel.Text = Localizer.T("apply_to_all_toggle");
+        ChooseTargetBtn.Content = Localizer.T("btn_choose");
+        ChooseFolderMenuItem.Text = Localizer.T("btn_choose_folder");
+        ChooseAppMenuItem.Text = Localizer.T("btn_choose_app");
+        ChoosePhotoMenuItem.Text = Localizer.T("btn_choose_photo");
+        RestoreTargetBtn.Content = Localizer.T("btn_revert");
+        MyFoldersEyebrow.Text = Localizer.T("folders_my_folders");
+        EmptyFoldersTitle.Text = Localizer.T("folders_empty_title");
+        EmptyFoldersDesc.Text = Localizer.T("folders_empty_desc");
+        BgLightBtn.Content = Localizer.T("folders_light");
+        BgDarkBtn.Content = Localizer.T("folders_dark");
+        BgGradientBtn.Content = Localizer.T("folders_wallpaper");
+        PreviewOriginalLabel.Text = Localizer.T("folders_original");
+        ColorSectionLabel.Text = Localizer.T("folders_color");
+        AccentSyncLabel.Text = Localizer.T("folders_accent_sync");
+        StyleSectionLabel.Text = Localizer.T("folders_style");
+        FilesInsideTitle.Text = Localizer.T("folders_files_inside");
+        FilesInsideDesc.Text = Localizer.T("folders_files_inside_desc");
+        OverlaySectionLabel.Text = Localizer.T("folders_overlay");
+        OverlayNoneBtn.Content = Localizer.T("folders_none");
+        OverlaySymbolBtn.Content = Localizer.T("folders_symbol");
+        OverlayPhotoBtn.Content = Localizer.T("folders_photo");
+        OpticsExpander.Header = Localizer.T("folders_optics");
+        UpdateTargetHeaderUi(
+            _editingFolderPath is null ? null : System.IO.Path.GetFileName(_editingFolderPath.TrimEnd('\\')),
+            _editingFolderPath is not null);
+    }
+
     private void UpdateTargetHeaderUi(string? folderName, bool isSingleFolder)
     {
         bool applyAll = ApplyToAllToggle.IsOn;
@@ -399,29 +440,29 @@ public sealed partial class IconsPage : Page
         }
         else
         {
-            EditingTargetLabel.Text = "New Folder Preset";
+            EditingTargetLabel.Text = Localizer.T("folders_preset_label");
             ClearTargetBtn.Visibility = Visibility.Collapsed;
             RestoreTargetBtn.Visibility = Visibility.Collapsed;
         }
 
         if (applyAll)
         {
-            PrimaryApplyBtn.Content = "Apply to All";
-            int fc = _services.Settings.Folders.Count;
+            PrimaryApplyBtn.Content = Localizer.T("btn_apply_all");
+            int fc = Math.Max(_services.Settings.Folders.Count, AppServices.GetUserDesktopFolders().Count);
             int sc = Enum.GetValues<SystemIconTarget>().Length;
             int ac = _services.Settings.EnableThirdPartyAppIconsBeta ? _services.Settings.AppShortcuts.Count : 0;
             string appsPart = ac > 0 ? $" · {ac} app(s)" : "";
-            ActionScopeCaption.Text = $"Scope: All — updates global style, {fc} folder(s), {sc} system icons{appsPart}.";
+            ActionScopeCaption.Text = Localizer.T("folders_scope_all", fc, sc, appsPart);
         }
         else if (isSingleFolder && !string.IsNullOrWhiteSpace(folderName))
         {
-            PrimaryApplyBtn.Content = $"Apply to \"{folderName}\"";
-            ActionScopeCaption.Text = $"Scope: Only \"{folderName}\" (other folders and system icons untouched).";
+            PrimaryApplyBtn.Content = Localizer.T("folders_apply_to_target", folderName);
+            ActionScopeCaption.Text = Localizer.T("folders_scope_one", folderName);
         }
         else
         {
-            PrimaryApplyBtn.Content = "Apply to Folder…";
-            ActionScopeCaption.Text = "Scope: Single target — click Apply or Choose ▾ to pick a folder or app.";
+            PrimaryApplyBtn.Content = Localizer.T("folders_apply_pick");
+            ActionScopeCaption.Text = Localizer.T("folders_scope_pick");
         }
     }
 
@@ -1109,13 +1150,13 @@ public sealed partial class IconsPage : Page
 
     private async void OnRestoreAllClicked(object sender, RoutedEventArgs e)
     {
-        if (_isBusy || (_services.Settings.Folders.Count == 0 && _services.BackupManager.EntryCount == 0)) return;
+        if (_isBusy) return;
         var dialog = new ContentDialog
         {
-            Title = "Restore all folders?",
-            Content = "Every folder in your list will return to its original Windows 11 icon. System icons and fonts remain untouched.",
-            PrimaryButtonText = "Restore Folders",
-            CloseButtonText = "Cancel",
+            Title = Localizer.T("dlg_restore_all_title"),
+            Content = Localizer.T("dlg_restore_all_body"),
+            PrimaryButtonText = Localizer.T("btn_restore_all"),
+            CloseButtonText = Localizer.T("btn_cancel"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
         };
@@ -1125,11 +1166,14 @@ public sealed partial class IconsPage : Page
             SetBusy(true);
             try
             {
-                var (ok, fail) = await _services.RestoreAllFoldersAsync();
+                var (fOk, sOk, aOk, fail) = await _services.RestoreEverythingAsync();
                 LoadFromGlobalStyle();
                 SchedulePreviewRender(immediate: true);
                 RefreshFoldersListAsync();
-                _services.RaiseStatus(fail == 0 ? $"Restored {ok} folder(s)." : $"Restored {ok}; {fail} failed.");
+                string appsMsg = aOk > 0 ? $", {aOk} app(s)" : "";
+                _services.RaiseStatus(fail == 0
+                    ? $"Restored everything: {fOk} folder(s), {sOk} system icon(s){appsMsg}."
+                    : $"Restored {fOk} folder(s), {sOk} system icon(s){appsMsg}; {fail} failed.");
             }
             finally { SetBusy(false); }
         }

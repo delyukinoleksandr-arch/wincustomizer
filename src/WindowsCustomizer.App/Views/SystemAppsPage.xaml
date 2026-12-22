@@ -14,8 +14,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="4">
-                    <TextBlock Text="System &amp; Apps" Style="{StaticResource PageTitleStyle}" />
-                    <TextBlock Text="Customize ZIP files, Recycle Bin, Word, This PC, Network, and optional app shortcuts independently from your folders." Style="{StaticResource PageSubtitleStyle}" />
+                    <TextBlock x:Name="SysTitleText" Text="System &amp; Apps" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock x:Name="SysSubtitleText" Text="Customize ZIP files, Recycle Bin, Word, This PC, Network, and optional app shortcuts independently from your folders." Style="{StaticResource PageSubtitleStyle}" />
                 </StackPanel>
                 <Button
                     Grid.Column="1"
@@ -41,12 +41,12 @@
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <TextBlock x:Name="ActiveStyleTitle" Text="Using Liquid Glass · #0A84FF" FontSize="13.5" FontWeight="SemiBold" />
-                        <TextBlock Text="Configure default Color &amp; Material in Appearance, or pick a custom photo below." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ActiveStyleSub" Text="Configure default Color &amp; Material in Appearance, or pick a custom photo below." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Content="Choose App…" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnPickShortcutClicked" />
-                        <Button Content="Appearance" CornerRadius="8" Padding="12,6" Click="OnOpenAppearanceClicked" />
+                        <Button x:Name="ChooseAppHeaderBtn" Content="Choose App…" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnPickShortcutClicked" />
+                        <Button x:Name="OpenAppearanceBtn" Content="Appearance" CornerRadius="8" Padding="12,6" Click="OnOpenAppearanceClicked" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -58,10 +58,10 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="WINDOWS SYSTEM &amp; FILE ICONS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="SysSectionHeader" Text="WINDOWS SYSTEM &amp; FILE ICONS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                        <Button Content="Apply All System" Style="{StaticResource AccentButtonStyle}" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnApplyAllSystemClicked" />
-                        <Button Content="Restore All" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnRestoreAllSystemClicked" />
+                        <Button x:Name="ApplyAllSysBtn" Content="Apply All System" Style="{StaticResource AccentButtonStyle}" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnApplyAllSystemClicked" />
+                        <Button x:Name="RestoreAllSysBtn" Content="Restore All" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnRestoreAllSystemClicked" />
                     </StackPanel>
                 </Grid>
 
@@ -81,12 +81,12 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="Third-Party App Shortcuts" FontSize="14.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="AppsBetaTitleText" Text="Third-Party App Shortcuts" FontSize="14.5" FontWeight="SemiBold" />
                                     <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="999" Padding="8,1">
                                         <TextBlock Text="BETA" FontSize="9.5" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="Applies style to .lnk desktop shortcuts without modifying .exe files. Turning this off restores all original app icons automatically." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="AppsBetaDescText" Text="Applies style to .lnk desktop shortcuts without modifying .exe files. Turning this off restores all original app icons automatically." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleSwitch x:Name="EnableAppsBetaToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" />
                         </Grid>
@@ -95,9 +95,9 @@
                             <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
                             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Content="Scan Desktop" CornerRadius="7" Padding="12,6" Click="OnScanShortcutsClicked" />
-                                    <Button Content="Pick Shortcut (.lnk)…" CornerRadius="7" Padding="12,6" Click="OnPickShortcutClicked" />
-                                    <Button Content="Restore All Shortcuts" CornerRadius="7" Padding="12,6" Click="OnRestoreAllShortcutsClicked" />
+                                    <Button x:Name="ScanDesktopBtn" Content="Scan Desktop" CornerRadius="7" Padding="12,6" Click="OnScanShortcutsClicked" />
+                                    <Button x:Name="PickShortcutBtn" Content="Pick Shortcut (.lnk)…" CornerRadius="7" Padding="12,6" Click="OnPickShortcutClicked" />
+                                    <Button x:Name="RestoreShortcutsBtn" Content="Restore All Shortcuts" CornerRadius="7" Padding="12,6" Click="OnRestoreAllShortcutsClicked" />
                                 </StackPanel>
                             </ScrollViewer>
                             <StackPanel x:Name="AppsListPanel" Spacing="8" />

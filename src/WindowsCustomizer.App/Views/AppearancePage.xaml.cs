@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 using WindowsCustomizer.App.Helpers;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.App.Views;
@@ -39,16 +40,42 @@ public sealed partial class AppearancePage : Page
         DefaultStyleGrid.SelectionChanged += OnDefaultStyleChanged;
 
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Localizer.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void ApplyLocalization()
+    {
+        AppearanceTitleText.Text = Localizer.T("app_title");
+        ThemeSectionText.Text = Localizer.T("app_theme_section");
+        AppearanceModeText.Text = Localizer.T("app_mode");
+        WindowMaterialText.Text = Localizer.T("app_material");
+        IconFolderStyleSectionText.Text = Localizer.T("app_icon_section");
+        IconFolderSubText.Text = Localizer.T("app_icon_sub");
+        FolderColorLabel.Text = Localizer.T("app_folder_color");
+        SyncAccentTitleText.Text = Localizer.T("app_sync_accent");
+        SystemAccentCaption.Text = Localizer.T("app_sync_accent_desc", _services.CurrentAccentHex.ToUpperInvariant());
+        GlobalSyncToggle.OnContent = Localizer.T("on");
+        GlobalSyncToggle.OffContent = Localizer.T("off");
+        ApplyToAllLabel.Text = Localizer.T("apply_to_all_toggle");
+        UpdateScopeText();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _loading = true;
+        Localizer.LanguageChanged += OnLanguageChanged;
         SelectByTag(ThemeCombo, _services.Settings.Theme.ToString());
         SelectByTag(BackdropCombo, _services.Settings.Backdrop.ToString());
         GlobalSyncToggle.IsOn = _services.Settings.SyncWithWindowsAccent;
         ApplyToAllToggle.IsOn = _services.Settings.ApplyToAllMode;
-        SystemAccentCaption.Text = $"System accent: {_services.CurrentAccentHex.ToUpperInvariant()}";
 
         foreach (var obj in DefaultStyleGrid.Items)
         {
@@ -60,7 +87,7 @@ public sealed partial class AppearancePage : Page
         }
         _loading = false;
 
-        UpdateScopeText();
+        ApplyLocalization();
         HighlightColorCircle();
         RenderStyleThumbnailsAsync();
     }
@@ -226,18 +253,18 @@ public sealed partial class AppearancePage : Page
     private void UpdateScopeText()
     {
         bool all = ApplyToAllToggle.IsOn;
-        ApplyAppearanceBtn.Content = all ? "Apply to All" : "Save Default";
+        ApplyAppearanceBtn.Content = all ? Localizer.T("btn_apply_all") : Localizer.T("btn_save_default");
         if (all)
         {
-            int fc = _services.Settings.Folders.Count;
+            int fc = Math.Max(_services.Settings.Folders.Count, AppServices.GetUserDesktopFolders().Count);
             int sc = Enum.GetValues<SystemIconTarget>().Length;
             int ac = _services.Settings.EnableThirdPartyAppIconsBeta ? _services.Settings.AppShortcuts.Count : 0;
-            string extra = ac > 0 ? $", and {ac} app(s)" : "";
-            AppearanceScopeText.Text = $"Scope: All — updates {fc} folder(s), {sc} system icons{extra}.";
+            string extra = ac > 0 ? $", {ac} app(s)" : "";
+            AppearanceScopeText.Text = Localizer.T("app_scope_all", fc, sc, extra);
         }
         else
         {
-            AppearanceScopeText.Text = "Scope: Default only — does not change existing customized icons.";
+            AppearanceScopeText.Text = Localizer.T("app_scope_default");
         }
     }
 

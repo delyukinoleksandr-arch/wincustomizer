@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 namespace WindowsCustomizer.Core.Integration;
 
 /// <summary>
-/// Notifies Windows Explorer of folder icon changes promptly without restarting Explorer.
-/// Combines SHCNE_UPDATEITEM, SHCNE_ATTRIBUTES, SHCNE_UPDATEDIR, and optional ie4uinit -show
-/// so changes reflect quickly even inside OneDrive Desktop folders.
+/// Notifies Windows Explorer of folder, Desktop, and system icon changes promptly without restarting Explorer.
+/// Combines SHCNE_UPDATEITEM, SHCNE_ATTRIBUTES, SHCNE_UPDATEDIR, targeted SHCNE_ASSOCCHANGED (for bulk/system ops),
+/// and ie4uinit -show so changes reflect cleanly even inside OneDrive Desktop folders.
 /// </summary>
 public static class ExplorerCacheRefresher
 {
@@ -16,7 +16,6 @@ public static class ExplorerCacheRefresher
     private const uint SHCNE_ASSOCCHANGED = 0x08000000;
     private const uint SHCNF_IDLIST = 0x0000;
     private const uint SHCNF_PATHW = 0x0005;
-    private const uint SHCNF_FLUSH = 0x1000;
     private const uint SHCNF_FLUSHNOWAIT = 0x3000;
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -53,9 +52,41 @@ public static class ExplorerCacheRefresher
         catch { }
     }
 
+    /// <summary>Forces Desktop view to reload icons immediately (safe, no Explorer restart).</summary>
+    public static void RefreshDesktop()
+    {
+        try
+        {
+            string userDesktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (!string.IsNullOrEmpty(userDesktop) && Directory.Exists(userDesktop))
+            {
+                SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, userDesktop, IntPtr.Zero);
+            }
+            string commonDesktop = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+            if (!string.IsNullOrEmpty(commonDesktop) && Directory.Exists(commonDesktop))
+            {
+                SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, commonDesktop, IntPtr.Zero);
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>Single global file-association &amp; Desktop icon refresh (call once after system/bulk changes).</summary>
+    public static void NotifyAssociationsChanged()
+    {
+        try
+        {
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, IntPtr.Zero, IntPtr.Zero);
+            RefreshDesktop();
+            NudgeExplorerIconCache();
+        }
+        catch { }
+    }
+
     /// <summary>Lightweight shell icon cache nudge for Desktop &amp; Explorer (never terminates Explorer).</summary>
     public static void RefreshShellIcons()
     {
+        RefreshDesktop();
         NudgeExplorerIconCache();
     }
 

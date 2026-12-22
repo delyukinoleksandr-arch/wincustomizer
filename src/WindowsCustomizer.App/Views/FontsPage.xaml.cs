@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using WindowsCustomizer.App.Helpers;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.App.Views;
@@ -22,6 +23,27 @@ public sealed partial class FontsPage : Page
         LabelShadowToggle.Toggled += (_, _) => { if (!_loading) UpdatePreview(); };
 
         Loaded += OnLoaded;
+        Unloaded += (_, _) => Localizer.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void ApplyLocalization()
+    {
+        FontsTitleText.Text = Localizer.T("fonts_title");
+        FontsSubtitleText.Text = Localizer.T("fonts_subtitle");
+        FontsPreviewHeader.Text = Localizer.T("fonts_preview_header");
+        FontFamilyTitle.Text = Localizer.T("fonts_family");
+        FontFamilyDesc.Text = Localizer.T("fonts_family_desc");
+        FontSizeTitle.Text = Localizer.T("fonts_size");
+        FontShadowTitle.Text = Localizer.T("fonts_shadow");
+        FontShadowDesc.Text = Localizer.T("fonts_shadow_desc");
+        LabelShadowToggle.OnContent = Localizer.T("on");
+        LabelShadowToggle.OffContent = Localizer.T("off");
+        ApplyFontBtn.Content = Localizer.T("fonts_apply");
+        RestoreFontBtn.Content = Localizer.T("fonts_restore");
+        FontsNoteText.Text = Localizer.T("fonts_note");
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -33,6 +55,8 @@ public sealed partial class FontsPage : Page
         LabelSizeSlider.Value = pt;
         LabelShadowToggle.IsOn = shadow;
         _loading = false;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
 
         PreviewFolderIcon.Source = BitmapHelper.ToWriteableBitmap(
             _services.Renderer.RenderPreview(
@@ -107,6 +131,8 @@ public sealed partial class FontsPage : Page
         LabelSizeSlider.Value = pt;
         LabelShadowToggle.IsOn = shadow;
         _loading = false;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
         UpdatePreview();
         _services.RaiseStatus(msg);
     }

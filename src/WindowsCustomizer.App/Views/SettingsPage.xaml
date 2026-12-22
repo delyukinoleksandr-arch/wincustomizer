@@ -8,13 +8,13 @@
         <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
 
             <StackPanel Spacing="4">
-                <TextBlock Text="Settings" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Manage startup behavior, system tray operation, Explorer right-click menu, backups, and preferences." Style="{StaticResource PageSubtitleStyle}" />
+                <TextBlock x:Name="PageTitleText" Text="Settings" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="PageSubtitleText" Text="Manage startup behavior, system tray operation, Explorer right-click menu, language, backups, and preferences." Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
-            <!-- Background & Startup (macOS grouped inset card with proper Grid columns!) -->
+            <!-- Background & Startup (macOS grouped inset card with proper Grid columns) -->
             <StackPanel Spacing="8">
-                <TextBlock Text="Startup &amp; Explorer" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="SecStartupText" Text="Startup &amp; Explorer" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
                 <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
                     <StackPanel>
@@ -26,8 +26,8 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Start with Windows" FontSize="14" FontWeight="Medium" />
-                                <TextBlock Text="Lightweight background accent-sync monitoring via your user Run key (no admin required)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="StartWinTitle" Text="Start with Windows" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="StartWinDesc" Text="Lightweight background accent-sync monitoring via your user Run key (no admin required)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleSwitch x:Name="StartWithWindowsToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnStartWithWindowsToggled" />
                         </Grid>
@@ -41,8 +41,8 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Minimize to System Tray" FontSize="14" FontWeight="Medium" />
-                                <TextBlock Text="Closing the window hides Windows Customizer to the tray instead of exiting." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TrayTitle" Text="Minimize to System Tray" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="TrayDesc" Text="Closing the window hides Windows Customizer to the tray instead of exiting." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleSwitch x:Name="MinimizeToTrayToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnMinimizeToTrayToggled" />
                         </Grid>
@@ -56,26 +56,30 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Explorer Right-Click Menu" FontSize="14" FontWeight="Medium" />
-                                <TextBlock Text="Adds cascading &quot;Windows Customizer ▸&quot; menu (Colors, Styles, Symbols, Photo, Restore) for folders and .lnk shortcuts. On Windows 11: Right-click → Show more options (Shift+F10)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="CtxTitle" Text="Explorer Right-Click Menu" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="CtxDesc" Text="Adds cascading &quot;Windows Customizer ▸&quot; menu (Colors, Styles, Symbols, Photo, Restore) for folders and .lnk shortcuts. On Windows 11: Right-click → Show more options (Shift+F10)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                             <ToggleSwitch x:Name="ContextMenuToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnContextMenuToggled" />
                         </Grid>
 
                         <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                        <!-- Row: Language -->
+                        <!-- Row: Language (Live switching!) -->
                         <Grid Padding="20,14" ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Language" FontSize="14" FontWeight="Medium" />
-                                <TextBlock Text="Additional localizations will be added in future releases." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="LangTitle" Text="Language" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="LangDesc" Text="Interface language and Explorer right-click menu labels update immediately." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ComboBox Grid.Column="1" Width="168" VerticalAlignment="Center" SelectedIndex="0" IsEnabled="False">
-                                <ComboBoxItem Content="English (US)" />
+                            <ComboBox x:Name="LanguageCombo" Grid.Column="1" Width="178" VerticalAlignment="Center" SelectionChanged="OnLanguageChanged">
+                                <ComboBoxItem Content="English (US)" Tag="en-US" />
+                                <ComboBoxItem Content="Українська" Tag="uk-UA" />
+                                <ComboBoxItem Content="Deutsch" Tag="de-DE" />
+                                <ComboBoxItem Content="Español" Tag="es-ES" />
+                                <ComboBoxItem Content="Polski" Tag="pl-PL" />
                             </ComboBox>
                         </Grid>
 
@@ -85,7 +89,7 @@
 
             <!-- Backup & Restore -->
             <StackPanel Spacing="8">
-                <TextBlock Text="Backup &amp; Restore" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="SecBackupText" Text="Backup &amp; Restore" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
                 <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
                     <Grid x:Name="BackupGrid" ColumnSpacing="16" RowSpacing="12">
@@ -104,8 +108,8 @@
                         </StackPanel>
 
                         <StackPanel x:Name="BackupActionsPanel" Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Content="Open Data Folder" CornerRadius="8" Padding="14,7" Click="OnOpenDataFolderClicked" />
-                            <Button Content="Restore All Defaults" CornerRadius="8" Padding="14,7" Click="OnRestoreAllClicked" />
+                            <Button x:Name="OpenDataBtn" Content="Open Data Folder" CornerRadius="8" Padding="14,7" Click="OnOpenDataFolderClicked" />
+                            <Button x:Name="RestoreAllBtn" Content="Restore All Defaults" CornerRadius="8" Padding="14,7" Click="OnRestoreAllClicked" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -113,7 +117,7 @@
 
             <!-- Reset / Exit -->
             <StackPanel Spacing="8">
-                <TextBlock Text="Application" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="SecAppText" Text="Application" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
                 <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
                     <Grid x:Name="ResetGrid" ColumnSpacing="16" RowSpacing="12">
@@ -127,13 +131,13 @@
                         </Grid.RowDefinitions>
 
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Reset Application Settings" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Resets UI preferences to defaults while keeping your customized folders and backups intact." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="ResetTitle" Text="Reset Application Settings" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="ResetDesc" Text="Resets UI preferences to defaults while keeping your customized folders and backups intact." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel x:Name="ResetActionsPanel" Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Content="Reset Settings" CornerRadius="8" Padding="14,7" Click="OnResetSettingsClicked" />
-                            <Button Content="Quit App" CornerRadius="8" Padding="14,7" Click="OnQuitAppClicked" />
+                            <Button x:Name="ResetSettingsBtn" Content="Reset Settings" CornerRadius="8" Padding="14,7" Click="OnResetSettingsClicked" />
+                            <Button x:Name="QuitBtn" Content="Quit App" CornerRadius="8" Padding="14,7" Click="OnQuitAppClicked" />
                         </StackPanel>
                     </Grid>
                 </Border>

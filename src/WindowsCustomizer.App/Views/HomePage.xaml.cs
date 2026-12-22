@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsCustomizer.App.Helpers;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Updates;
 
@@ -62,6 +63,7 @@ public sealed partial class HomePage : Page
     {
         _services.StateChanged += OnStateChanged;
         _services.AccentColorChanged += OnStateChanged;
+        Localizer.LanguageChanged += OnLanguageChanged;
         RefreshDashboard();
         RenderHeroTrio();
     }
@@ -70,7 +72,11 @@ public sealed partial class HomePage : Page
     {
         _services.StateChanged -= OnStateChanged;
         _services.AccentColorChanged -= OnStateChanged;
+        Localizer.LanguageChanged -= OnLanguageChanged;
     }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(RefreshDashboard);
 
     private void OnStateChanged(object? sender, object e)
     {
@@ -90,32 +96,45 @@ public sealed partial class HomePage : Page
 
     private void RefreshDashboard()
     {
+        HomeEyebrowText.Text = Localizer.T("home_eyebrow");
+        HomeSubtitleText.Text = Localizer.T("home_subtitle");
+        HeroTitleText.Text = Localizer.T("home_hero_title");
+        HeroDescText.Text = Localizer.T("home_hero_desc");
+        HomeFoldersBtn.Content = Localizer.T("home_btn_folders");
+        HomeSystemBtn.Content = Localizer.T("nav_system");
+        HomeFontsBtn.Content = Localizer.T("nav_fonts");
+        MetricFoldersLabel.Text = Localizer.T("home_metric_folders");
+        MetricAccentLabel.Text = Localizer.T("home_metric_accent");
+        MetricVersionLabel.Text = Localizer.T("home_metric_version");
+        GlobalStyleEyebrow.Text = Localizer.T("home_global_style");
+        EditStyleBtn.Content = Localizer.T("home_btn_edit_style");
+
         NativeAssetBadge.Text = _services.Renderer.IsUsingNativeSystemFolder
-            ? "Authentic Windows 11 folder geometry loaded"
-            : "Fallback folder geometry active";
+            ? Localizer.T("home_native_badge")
+            : Localizer.T("home_fallback_badge");
 
         int count = _services.Settings.Folders.Count;
         int backups = _services.BackupManager.EntryCount;
         FolderCountText.Text = count.ToString();
-        BackupStatusText.Text = backups == 1 ? "1 original backup preserved" : $"{backups} original backups preserved";
+        BackupStatusText.Text = backups == 1 ? Localizer.T("home_backups_one") : Localizer.T("home_backups_many", backups);
 
         string accent = _services.CurrentAccentHex;
         AccentSwatch.Background = BitmapHelper.BrushFromHex(accent);
         AccentHexText.Text = accent.ToUpperInvariant();
         AccentSyncText.Text = _services.Settings.SyncWithWindowsAccent
-            ? "Synchronized automatically"
-            : "Manual color selection";
+            ? Localizer.T("home_accent_sync")
+            : Localizer.T("home_accent_manual");
 
         VersionText.Text = $"v{GitHubUpdateManager.CurrentAppVersion}";
         if (_services.LastUpdateInfo is not null)
         {
             UpdateSummaryText.Text = _services.LastUpdateInfo.IsUpdateAvailable
-                ? $"Update v{_services.LastUpdateInfo.LatestVersion} available"
+                ? Localizer.T("home_update_avail", _services.LastUpdateInfo.LatestVersion)
                 : _services.LastUpdateInfo.StatusMessage;
         }
         else
         {
-            UpdateSummaryText.Text = "GitHub Releases updater ready";
+            UpdateSummaryText.Text = Localizer.T("home_updater_ready");
         }
 
         var mat = _services.Settings.GlobalMaterial;

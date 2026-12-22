@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using WindowsCustomizer.Core.Localization;
 
 namespace WindowsCustomizer.Core.Integration;
 
@@ -9,39 +10,45 @@ namespace WindowsCustomizer.Core.Integration;
 /// </summary>
 public static class ContextMenuManager
 {
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     private const string DirectoryShellKey = @"Software\Classes\Directory\shell\WindowsCustomizer";
     private const string ShortcutShellKey = @"Software\Classes\lnkfile\shell\WindowsCustomizer";
     private const int SeparatorBefore = 0x20;
 
-    private static readonly (string Key, string Label, string Args, bool Sep)[] FolderMenuItems =
-    [
-        ("01_Studio", "Customize Folder in Studio…", "--customize-folder \"%V\"", false),
-        ("02_Blue", "Color: Blue", "--quick-color \"#0A84FF\" \"%V\"", true),
-        ("03_Purple", "Color: Purple", "--quick-color \"#BF5AF2\" \"%V\"", false),
-        ("04_Pink", "Color: Pink", "--quick-color \"#FF375F\" \"%V\"", false),
-        ("05_Red", "Color: Red", "--quick-color \"#FF453A\" \"%V\"", false),
-        ("06_Orange", "Color: Orange", "--quick-color \"#FF9F0A\" \"%V\"", false),
-        ("07_Yellow", "Color: Yellow", "--quick-color \"#FFD60A\" \"%V\"", false),
-        ("08_Green", "Color: Green", "--quick-color \"#30D158\" \"%V\"", false),
-        ("09_Graphite", "Color: Graphite", "--quick-color \"#8E8E93\" \"%V\"", false),
-        ("10_Liquid", "Style: Liquid Glass", "--quick-material \"LiquidGlass\" \"%V\"", true),
-        ("11_Clear", "Style: Clear Glass", "--quick-material \"ClearGlass\" \"%V\"", false),
-        ("12_Standard", "Style: Standard", "--quick-material \"Standard\" \"%V\"", false),
-        ("13_Star", "Symbol: Star ⭐", "--quick-emoji \"⭐\" \"%V\"", true),
-        ("14_Heart", "Symbol: Heart ❤️", "--quick-emoji \"❤️\" \"%V\"", false),
-        ("15_Work", "Symbol: Work 💼", "--quick-emoji \"💼\" \"%V\"", false),
-        ("16_Code", "Symbol: Code 💻", "--quick-emoji \"💻\" \"%V\"", false),
-        ("17_Photo", "Choose Photo…", "--quick-photo \"%V\"", true),
-        ("18_Restore", "Restore Original Icon", "--quick-restore \"%V\"", true)
-    ];
+    private static (string Key, string Label, string Args, bool Sep)[] BuildFolderMenuItems()
+    {
+        string color = Localizer.T("ctx_color");
+        string style = Localizer.T("ctx_style");
+        string sym = Localizer.T("ctx_symbol");
+        return
+        [
+            ("01_Studio", Localizer.T("ctx_studio_folder"), "--customize-folder \"%V\"", false),
+            ("02_Blue", $"{color}: Blue", "--quick-color \"#0A84FF\" \"%V\"", true),
+            ("03_Purple", $"{color}: Purple", "--quick-color \"#BF5AF2\" \"%V\"", false),
+            ("04_Pink", $"{color}: Pink", "--quick-color \"#FF375F\" \"%V\"", false),
+            ("05_Red", $"{color}: Red", "--quick-color \"#FF453A\" \"%V\"", false),
+            ("06_Orange", $"{color}: Orange", "--quick-color \"#FF9F0A\" \"%V\"", false),
+            ("07_Yellow", $"{color}: Yellow", "--quick-color \"#FFD60A\" \"%V\"", false),
+            ("08_Green", $"{color}: Green", "--quick-color \"#30D158\" \"%V\"", false),
+            ("09_Graphite", $"{color}: Graphite", "--quick-color \"#8E8E93\" \"%V\"", false),
+            ("10_Liquid", $"{style}: Liquid Glass", "--quick-material \"LiquidGlass\" \"%V\"", true),
+            ("11_Clear", $"{style}: Clear Glass", "--quick-material \"ClearGlass\" \"%V\"", false),
+            ("12_Standard", $"{style}: Standard", "--quick-material \"Standard\" \"%V\"", false),
+            ("13_Star", $"{sym}: ⭐", "--quick-emoji \"⭐\" \"%V\"", true),
+            ("14_Heart", $"{sym}: ❤️", "--quick-emoji \"❤️\" \"%V\"", false),
+            ("15_Work", $"{sym}: 💼", "--quick-emoji \"💼\" \"%V\"", false),
+            ("16_Code", $"{sym}: 💻", "--quick-emoji \"💻\" \"%V\"", false),
+            ("17_Photo", Localizer.T("ctx_choose_photo"), "--quick-photo \"%V\"", true),
+            ("18_Restore", Localizer.T("ctx_restore"), "--quick-restore \"%V\"", true)
+        ];
+    }
 
-    private static readonly (string Key, string Label, string Args, bool Sep)[] ShortcutMenuItems =
+    private static (string Key, string Label, string Args, bool Sep)[] BuildShortcutMenuItems() =>
     [
-        ("01_Studio", "Customize App Icon…", "--customize-shortcut \"%1\"", false),
-        ("02_ApplyCurrent", "Apply Current Style", "--quick-shortcut-apply \"%1\"", true),
-        ("03_Restore", "Restore Original Icon", "--quick-shortcut-restore \"%1\"", true)
+        ("01_Studio", Localizer.T("ctx_studio_app"), "--customize-shortcut \"%1\"", false),
+        ("02_ApplyCurrent", Localizer.T("ctx_apply_current"), "--quick-shortcut-apply \"%1\"", true),
+        ("03_Restore", Localizer.T("ctx_restore"), "--quick-shortcut-restore \"%1\"", true)
     ];
 
     public static bool IsRegistered()
@@ -70,8 +77,8 @@ public static class ContextMenuManager
             string exe = executablePath ?? Environment.ProcessPath ?? string.Empty;
             if (string.IsNullOrWhiteSpace(exe)) return false;
 
-            WriteCascadingMenu(DirectoryShellKey, "Windows Customizer", exe, FolderMenuItems);
-            WriteCascadingMenu(ShortcutShellKey, "Windows Customizer", exe, ShortcutMenuItems);
+            WriteCascadingMenu(DirectoryShellKey, "Windows Customizer", exe, BuildFolderMenuItems());
+            WriteCascadingMenu(ShortcutShellKey, "Windows Customizer", exe, BuildShortcutMenuItems());
             return true;
         }
         catch

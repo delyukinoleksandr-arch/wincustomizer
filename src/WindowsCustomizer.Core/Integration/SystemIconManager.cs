@@ -234,12 +234,12 @@ public sealed class SystemIconManager
         return new RawImage(folder.Width, folder.Height, dst);
     }
 
-    public FolderOperationResult Apply(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters? parameters = null, string? previousIconPath = null)
+    public FolderOperationResult Apply(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters? parameters = null, string? previousIconPath = null, bool notifyShell = true)
     {
         bool hasCustomPhoto = parameters is not null && !string.IsNullOrWhiteSpace(parameters.CustomImagePath) && File.Exists(parameters.CustomImagePath);
         if (material == FolderMaterial.Original && !hasCustomPhoto)
         {
-            return Restore(target, previousIconPath);
+            return Restore(target, previousIconPath, notifyShell);
         }
 
         try
@@ -279,8 +279,10 @@ public sealed class SystemIconManager
             }
 
             TryDeleteOldIcon(previousIconPath, iconPath);
-            ExplorerCacheRefresher.RefreshShellIcons();
-            NotifyAssocChanged();
+            if (notifyShell)
+            {
+                ExplorerCacheRefresher.NotifyAssociationsChanged();
+            }
             return new FolderOperationResult(true, GetDisplayName(target), $"{GetDisplayName(target)} updated.", iconPath);
         }
         catch (Exception ex)
@@ -289,7 +291,7 @@ public sealed class SystemIconManager
         }
     }
 
-    public FolderOperationResult Restore(SystemIconTarget target, string? activeIconPath = null)
+    public FolderOperationResult Restore(SystemIconTarget target, string? activeIconPath = null, bool notifyShell = true)
     {
         try
         {
@@ -307,12 +309,18 @@ public sealed class SystemIconManager
                     if (backup is not null && backup.Existed && backup.OriginalValue is not null)
                     {
                         key.SetValue(valueName, backup.OriginalValue, RegistryValueKind.String);
+                        // Also restore Recycle Bin (Default) value which Apply overwrites alongside "empty"
+                        if (target == SystemIconTarget.RecycleBinEmpty)
+                        {
+                            key.SetValue(string.Empty, backup.OriginalValue, RegistryValueKind.String);
+                        }
                     }
                     else
                     {
                         key.DeleteValue(valueName, throwOnMissingValue: false);
                         if (target == SystemIconTarget.RecycleBinEmpty)
                         {
+                            // Reset Recycle Bin (Default) back to authentic imageres.dll,-55 instead of leaving our .ico!
                             key.DeleteValue(string.Empty, throwOnMissingValue: false);
                         }
                     }
@@ -335,8 +343,10 @@ public sealed class SystemIconManager
             }
 
             TryDeleteOldIcon(activeIconPath, null);
-            ExplorerCacheRefresher.RefreshShellIcons();
-            NotifyAssocChanged();
+            if (notifyShell)
+            {
+                ExplorerCacheRefresher.NotifyAssociationsChanged();
+            }
             return new FolderOperationResult(true, GetDisplayName(target), $"{GetDisplayName(target)} restored to default.");
         }
         catch (Exception ex)

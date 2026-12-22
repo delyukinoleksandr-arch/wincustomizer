@@ -8,8 +8,8 @@
         <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
 
             <StackPanel Spacing="4">
-                <TextBlock Text="Updates" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Review available versions and choose when to install — nothing updates silently without your confirmation." Style="{StaticResource PageSubtitleStyle}" />
+                <TextBlock x:Name="UpdatesTitleText" Text="Updates" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="UpdatesSubtitleText" Text="Review available versions and choose when to install — nothing updates silently without your confirmation." Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
             <!-- Update Status Card -->
@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.4.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.5.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -99,8 +99,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Check for Updates Automatically" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Checks GitHub Releases silently at startup and notifies you without installing anything." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="AutoCheckTitleText" Text="Check for Updates Automatically" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="AutoCheckDescText" Text="Checks GitHub Releases silently at startup and notifies you without installing anything." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch x:Name="AutoCheckToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnAutoCheckToggled" />
                     </Grid>
@@ -115,7 +115,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="WHAT'S NEW" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="WhatsNewHeader" Text="WHAT'S NEW" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         <Button
                             x:Name="OpenReleasePageButton"
                             Grid.Column="1"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.4.0 — Unified Apply-to-All, Choose Workflow, Cascading Right-Click Menu &amp; Settings Fix&#x0a;• Unified &quot;Apply&quot; + &quot;Apply to all&quot; toggle on both Folders and Appearance pages for clear, consistent control&#x0a;• New &quot;Choose ▾&quot; menu lets you design any look first, then apply it directly to a Folder, App (.lnk), or Photo&#x0a;• Upgraded Explorer right-click menu to a cascading &quot;Windows Customizer ▸&quot; submenu (Colors, Styles, Symbols, Photo, Restore) for folders and app shortcuts&#x0a;• Headless quick right-click actions apply immediately without flashing extra windows&#x0a;• Fixed Settings page layout alignment and added responsive narrow-window wrapping across all pages"
+                        Text="v0.5.0 — Complete Apply-to-All &amp; Restore-All Fixes + Multi-Language Support&#x0a;• Fixed &quot;Apply to All&quot; to include ALL visible Desktop folders alongside tracked folders, system icons, and enabled app shortcuts&#x0a;• Fixed &quot;Restore All&quot; across Folders and Settings to reset ALL Desktop folders, backup entries, system icons (including Recycle Bin Default!), and app shortcuts&#x0a;• Single clean shell/Desktop association refresh after bulk operations so icons update reliably without stale cache leftovers&#x0a;• Added live multi-language selector in Settings: English (US), Українська, Deutsch, Español, Polski — updates UI and right-click menu immediately"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

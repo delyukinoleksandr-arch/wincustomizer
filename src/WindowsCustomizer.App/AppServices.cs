@@ -1,4 +1,5 @@
 using WindowsCustomizer.Core.Integration;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Rendering;
 using WindowsCustomizer.Core.Storage;
@@ -45,6 +46,7 @@ public sealed class AppServices : IDisposable
         UpdateManager = new GitHubUpdateManager();
 
         Settings = ConfigManager.Load();
+        Localizer.SetLanguage(Settings.Language, notify: false);
         CurrentAccentHex = WindowsAccentColorService.GetCurrentAccentColorHex();
 
         // Sync startup & Explorer context menu toggles with live registry state (auto-upgrades menu schema)
@@ -133,6 +135,22 @@ public sealed class AppServices : IDisposable
     }
 
     public void RaiseStatus(string message) => StatusNotification?.Invoke(this, message);
+
+    public void SetLanguage(string code)
+    {
+        string normalized = Localizer.NormalizeCode(code);
+        lock (_stateLock)
+        {
+            Settings.Language = normalized;
+            ConfigManager.Save(Settings);
+        }
+        Localizer.SetLanguage(normalized, notify: true);
+        if (Settings.EnableExplorerContextMenu && ContextMenuManager.IsRegistered())
+        {
+            ContextMenuManager.SetEnabled(true);
+        }
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public FolderOperationResult AddOrApplyFolder(
         string folderPath,
@@ -281,9 +299,39 @@ public sealed class AppServices : IDisposable
         Task.Run(() => ApplyGlobalStyleToAllFolders(colorOverride, materialOverride, paramsOverride, syncAccentOverride));
 
     /// <summary>
+    /// Discovers normal top-level user folders on the Desktop (never hidden/system/protected).
+    /// </summary>
+    public static List<string> GetUserDesktopFolders()
+    {
+        var result = new List<string>();
+        try
+        {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            if (string.IsNullOrWhiteSpace(desktop) || !Directory.Exists(desktop)) return result;
+
+            foreach (string dir in Directory.EnumerateDirectories(desktop))
+            {
+                try
+                {
+                    var attrs = File.GetAttributes(dir);
+                    if ((attrs & FileAttributes.Hidden) != 0 || (attrs & FileAttributes.System) != 0)
+                        continue;
+                    if (FolderCustomizationEngine.IsProtectedSystemPath(dir))
+                        continue;
+                    result.Add(BackupManager.NormalizePath(dir));
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    /// <summary>
     /// Unified macOS-style "Apply to All": saves the global style and applies it harmoniously
-    /// across all customized folders (preserving per-folder emoji/photos), all Windows System
-    /// icons, and any customized Beta app shortcuts (if Beta is enabled).
+    /// across ALL customized folders + ALL top-level Desktop folders (preserving per-folder emoji/photos),
+    /// ALL Windows System icons, and any customized Beta app shortcuts (if Beta is enabled).
+    /// Fires a single clean Explorer &amp; Desktop refresh at the end.
     /// </summary>
     public Task<(int FoldersOk, int SystemOk, int AppsOk, int Failed)> ApplyStyleToEverythingAsync(
         string colorHex,
@@ -295,6 +343,7 @@ public sealed class AppServices : IDisposable
         MaterialParameters cleanBaseParams = parameters with { CustomImagePath = null, EmojiGlyph = null };
 
         List<FolderCustomization> foldersSnapshot;
+        List<string> desktopFolders = GetUserDesktopFolders();
         List<AppShortcutCustomization> shortcutsSnapshot;
         bool betaEnabled;
         lock (_stateLock)
@@ -303,6 +352,24 @@ public sealed class AppServices : IDisposable
             Settings.GlobalMaterial = material;
             Settings.GlobalParameters = cleanBaseParams;
             Settings.SyncWithWindowsAccent = syncWithAccent;
+
+            // Ensure every visible top-level Desktop folder is included so NOTHING stays old!
+            foreach (string dPath in desktopFolders)
+            {
+                if (!Settings.Folders.Any(f => string.Equals(BackupManager.NormalizePath(f.FolderPath), dPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    Settings.Folders.Add(new FolderCustomization
+                    {
+                        FolderPath = dPath,
+                        ColorHex = targetColor,
+                        Material = material,
+                        Parameters = cleanBaseParams,
+                        FollowGlobalStyle = true,
+                        SyncWithAccentColor = syncWithAccent
+                    });
+                }
+            }
+
             foldersSnapshot = Settings.Folders.ToList();
             betaEnabled = Settings.EnableThirdPartyAppIconsBeta;
             shortcutsSnapshot = betaEnabled ? Settings.AppShortcuts.ToList() : [];
@@ -338,6 +405,7 @@ public sealed class AppServices : IDisposable
                         live.FollowGlobalStyle = true;
                         live.SyncWithAccentColor = syncWithAccent;
                         live.ActiveIconPath = res.IconPath;
+                        live.BackupId = BackupManager.FindByFolder(folder.FolderPath)?.BackupId;
                         live.LastAppliedUtc = DateTimeOffset.UtcNow;
                     }
                 }
@@ -346,7 +414,7 @@ public sealed class AppServices : IDisposable
             else fail++;
         }
 
-        // 2. Windows System & File Icons
+        // 2. Windows System & File Icons (defer shell notification until end of bulk op)
         foreach (var target in Enum.GetValues<SystemIconTarget>())
         {
             string? prevIcon;
@@ -354,7 +422,7 @@ public sealed class AppServices : IDisposable
             {
                 prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
             }
-            var res = SystemIconManager.Apply(target, targetColor, material, cleanBaseParams, prevIcon);
+            var res = SystemIconManager.Apply(target, targetColor, material, cleanBaseParams, prevIcon, notifyShell: false);
             if (res.Success)
             {
                 lock (_stateLock)
@@ -406,8 +474,99 @@ public sealed class AppServices : IDisposable
             keepIcons = Settings.Folders.Select(f => f.ActiveIconPath).ToList();
         }
 
-        ExplorerCacheRefresher.RefreshShellIcons();
+        // Single clean shell + desktop + association refresh after bulk operation
+        ExplorerCacheRefresher.NotifyAssociationsChanged();
         FolderEngine.CleanupOrphanedIcons(keepIcons);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return (fOk, sOk, aOk, fail);
+    });
+
+    /// <summary>
+    /// Truly restores EVERYTHING back to original Windows 11 icons:
+    /// all tracked folders, all backup entries, any Desktop folder with our desktop.ini,
+    /// all 6 system icons (including Recycle Bin Default!), and all customized app shortcuts.
+    /// </summary>
+    public Task<(int FoldersOk, int SystemOk, int AppsOk, int Failed)> RestoreEverythingAsync() => Task.Run(() =>
+    {
+        int fOk = 0, sOk = 0, aOk = 0, fail = 0;
+
+        // Gather union of all folders from settings, backups, and live Desktop scan
+        var allPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var activeIconMap = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        lock (_stateLock)
+        {
+            foreach (var f in Settings.Folders)
+            {
+                string norm = BackupManager.NormalizePath(f.FolderPath);
+                allPaths.Add(norm);
+                activeIconMap[norm] = f.ActiveIconPath;
+            }
+        }
+        foreach (var b in BackupManager.GetAllEntries())
+        {
+            allPaths.Add(BackupManager.NormalizePath(b.FolderPath));
+        }
+        foreach (string d in GetUserDesktopFolders())
+        {
+            if (FolderCustomizationEngine.HasWindowsCustomizerIcon(d))
+                allPaths.Add(d);
+        }
+
+        foreach (string path in allPaths)
+        {
+            activeIconMap.TryGetValue(path, out string? iconPath);
+            var res = FolderEngine.RestoreFolder(path, iconPath, refreshShellImmediately: false);
+            if (res.Success)
+            {
+                lock (_stateLock)
+                {
+                    Settings.Folders.RemoveAll(f =>
+                        string.Equals(BackupManager.NormalizePath(f.FolderPath), path, StringComparison.OrdinalIgnoreCase));
+                }
+                fOk++;
+            }
+            else fail++;
+        }
+
+        // Restore all 6 system icons (deferring shell notification until the end)
+        foreach (var target in Enum.GetValues<SystemIconTarget>())
+        {
+            string? prevIcon;
+            lock (_stateLock)
+            {
+                prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
+            }
+            var res = SystemIconManager.Restore(target, prevIcon, notifyShell: false);
+            lock (_stateLock)
+            {
+                Settings.SystemIcons.RemoveAll(s => s.Target == target);
+            }
+            if (res.Success) sOk++; else fail++;
+        }
+
+        // Restore ALL customized app shortcuts regardless of whether Beta toggle is currently on
+        List<AppShortcutCustomization> shortcuts;
+        lock (_stateLock)
+        {
+            shortcuts = Settings.AppShortcuts.ToList();
+        }
+        foreach (var sc in shortcuts)
+        {
+            var res = ShortcutIconManager.Restore(sc.ShortcutPath, sc.OriginalIconPath, sc.OriginalIconIndex, sc.ActiveIconPath);
+            lock (_stateLock)
+            {
+                Settings.AppShortcuts.RemoveAll(s => string.Equals(s.ShortcutPath, sc.ShortcutPath, StringComparison.OrdinalIgnoreCase));
+            }
+            if (res.Success) aOk++; else fail++;
+        }
+
+        lock (_stateLock)
+        {
+            ConfigManager.Save(Settings);
+        }
+
+        ExplorerCacheRefresher.NotifyAssociationsChanged();
+        FolderEngine.CleanupOrphanedIcons([]);
         StateChanged?.Invoke(this, EventArgs.Empty);
         return (fOk, sOk, aOk, fail);
     });
@@ -551,7 +710,7 @@ public sealed class AppServices : IDisposable
 
     #region System & File Icons (ZIP, Recycle Bin, Word, This PC, Network)
 
-    public FolderOperationResult ApplySystemIcon(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters parameters)
+    public FolderOperationResult ApplySystemIcon(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters parameters, bool notifyShell = true)
     {
         string? prevIcon;
         lock (_stateLock)
@@ -559,7 +718,7 @@ public sealed class AppServices : IDisposable
             prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
         }
 
-        var res = SystemIconManager.Apply(target, colorHex, material, parameters, prevIcon);
+        var res = SystemIconManager.Apply(target, colorHex, material, parameters, prevIcon, notifyShell);
         if (res.Success)
         {
             lock (_stateLock)
@@ -589,8 +748,8 @@ public sealed class AppServices : IDisposable
         return res;
     }
 
-    public Task<FolderOperationResult> ApplySystemIconAsync(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters parameters) =>
-        Task.Run(() => ApplySystemIcon(target, colorHex, material, parameters));
+    public Task<FolderOperationResult> ApplySystemIconAsync(SystemIconTarget target, string colorHex, FolderMaterial material, MaterialParameters parameters, bool notifyShell = true) =>
+        Task.Run(() => ApplySystemIcon(target, colorHex, material, parameters, notifyShell));
 
     public FolderOperationResult RestoreSystemIcon(SystemIconTarget target)
     {
@@ -620,9 +779,21 @@ public sealed class AppServices : IDisposable
         int ok = 0, fail = 0;
         foreach (var target in Enum.GetValues<SystemIconTarget>())
         {
-            var res = RestoreSystemIcon(target);
+            string? prevIcon;
+            lock (_stateLock)
+            {
+                prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
+            }
+            var res = SystemIconManager.Restore(target, prevIcon, notifyShell: false);
+            lock (_stateLock)
+            {
+                Settings.SystemIcons.RemoveAll(s => s.Target == target);
+            }
             if (res.Success) ok++; else fail++;
         }
+        lock (_stateLock) { ConfigManager.Save(Settings); }
+        ExplorerCacheRefresher.NotifyAssociationsChanged();
+        StateChanged?.Invoke(this, EventArgs.Empty);
         return (ok, fail);
     });
 

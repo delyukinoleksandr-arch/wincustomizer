@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
 using WindowsCustomizer.App.Views;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WinRT.Interop;
 
@@ -47,10 +48,26 @@ public sealed partial class MainWindow : Window
         }
 
         _services.StatusNotification += OnStatusNotification;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
 
         // Default to Home page
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo("home");
+    }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    public void ApplyLocalization()
+    {
+        NavHomeText.Text = Localizer.T("nav_home");
+        NavFoldersText.Text = Localizer.T("nav_folders");
+        NavSystemText.Text = Localizer.T("nav_system");
+        NavAppearanceText.Text = Localizer.T("nav_appearance");
+        NavFontsText.Text = Localizer.T("nav_fonts");
+        NavUpdatesText.Text = Localizer.T("nav_updates");
+        NavSettingsText.Text = Localizer.T("nav_settings");
     }
 
     public void NavigateTo(string tag)

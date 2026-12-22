@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using WindowsCustomizer.App.Helpers;
 using WindowsCustomizer.Core.Integration;
+using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.App.Views;
@@ -31,6 +32,8 @@ public sealed partial class SystemAppsPage : Page
     {
         _pageActive = true;
         _services.StateChanged += OnStateChanged;
+        Localizer.LanguageChanged += OnLanguageChanged;
+        ApplyLocalization();
         RefreshStyleBanner();
 
         bool betaOn = _services.Settings.EnableThirdPartyAppIconsBeta;
@@ -75,6 +78,30 @@ public sealed partial class SystemAppsPage : Page
     {
         _pageActive = false;
         _services.StateChanged -= OnStateChanged;
+        Localizer.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalization);
+
+    private void ApplyLocalization()
+    {
+        SysTitleText.Text = Localizer.T("sys_title");
+        SysSubtitleText.Text = Localizer.T("sys_subtitle");
+        ActiveStyleSub.Text = Localizer.T("sys_default_banner_sub");
+        ChooseAppHeaderBtn.Content = Localizer.T("btn_choose_app");
+        OpenAppearanceBtn.Content = Localizer.T("nav_appearance");
+        SysSectionHeader.Text = Localizer.T("sys_section_header");
+        ApplyAllSysBtn.Content = Localizer.T("sys_apply_all");
+        RestoreAllSysBtn.Content = Localizer.T("btn_restore_all");
+        AppsBetaTitleText.Text = Localizer.T("sys_beta_title");
+        AppsBetaDescText.Text = Localizer.T("sys_beta_desc");
+        EnableAppsBetaToggle.OnContent = Localizer.T("on");
+        EnableAppsBetaToggle.OffContent = Localizer.T("off");
+        ScanDesktopBtn.Content = Localizer.T("sys_scan_desktop");
+        PickShortcutBtn.Content = Localizer.T("sys_pick_shortcut");
+        RestoreShortcutsBtn.Content = Localizer.T("sys_restore_shortcuts");
+        RefreshStyleBanner();
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
@@ -91,7 +118,7 @@ public sealed partial class SystemAppsPage : Page
         string color = _services.EffectiveGlobalColorHex;
         var mat = _services.Settings.GlobalMaterial;
         ActiveStyleSwatch.Background = BitmapHelper.BrushFromHex(color);
-        ActiveStyleTitle.Text = $"Default Style: {MaterialParameters.DisplayName(mat)} · {color.ToUpperInvariant()}";
+        ActiveStyleTitle.Text = Localizer.T("sys_default_banner", MaterialParameters.DisplayName(mat), color.ToUpperInvariant());
     }
 
     private void OnOpenAppearanceClicked(object sender, RoutedEventArgs e) =>
@@ -241,9 +268,10 @@ public sealed partial class SystemAppsPage : Page
             int ok = 0, fail = 0;
             foreach (var target in Enum.GetValues<SystemIconTarget>())
             {
-                var res = await _services.ApplySystemIconAsync(target, color, mat, p);
+                var res = await _services.ApplySystemIconAsync(target, color, mat, p, notifyShell: false);
                 if (res.Success) ok++; else fail++;
             }
+            ExplorerCacheRefresher.NotifyAssociationsChanged();
             _services.RaiseStatus(fail == 0 ? $"Updated {ok} system icon(s)." : $"Updated {ok}; {fail} failed.");
             RefreshSystemIconsListAsync();
         }

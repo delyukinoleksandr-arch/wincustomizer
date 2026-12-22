@@ -9,14 +9,14 @@
 
             <!-- Header -->
             <StackPanel Spacing="4">
-                <TextBlock Text="Fonts" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Customize desktop and folder label typography independently from folder icons." Style="{StaticResource PageSubtitleStyle}" />
+                <TextBlock x:Name="FontsTitleText" Text="Fonts" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="FontsSubtitleText" Text="Customize desktop and folder label typography independently from folder icons." Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
             <!-- Live Preview Card -->
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="24">
                 <StackPanel Spacing="14" HorizontalAlignment="Center">
-                    <TextBlock Text="DESKTOP LABEL PREVIEW" Style="{StaticResource SectionEyebrowStyle}" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="FontsPreviewHeader" Text="DESKTOP LABEL PREVIEW" Style="{StaticResource SectionEyebrowStyle}" HorizontalAlignment="Center" />
                     <Border
                         CornerRadius="12"
                         Padding="28,18"
@@ -57,8 +57,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Icon Label Font" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Font family used under Desktop icons and classic Explorer views." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="FontFamilyTitle" Text="Icon Label Font" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="FontFamilyDesc" Text="Font family used under Desktop icons and classic Explorer views." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <ComboBox x:Name="LabelFontCombo" Grid.Column="1" Width="220" VerticalAlignment="Center" />
                     </Grid>
@@ -72,7 +72,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Label Size" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="FontSizeTitle" Text="Label Size" FontSize="14" FontWeight="Medium" />
                             <TextBlock x:Name="LabelSizeValueText" Text="9 pt" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <Slider x:Name="LabelSizeSlider" Grid.Column="1" Width="180" Minimum="8" Maximum="14" StepFrequency="1" VerticalAlignment="Center" />
@@ -87,8 +87,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Drop Shadow" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Adds a subtle shadow behind Desktop icon labels for contrast on bright wallpapers." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="FontShadowTitle" Text="Drop Shadow" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="FontShadowDesc" Text="Adds a subtle shadow behind Desktop icon labels for contrast on bright wallpapers." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch x:Name="LabelShadowToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" />
                     </Grid>
@@ -99,12 +99,13 @@
             <!-- Action Row -->
             <Grid ColumnSpacing="10">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Button Content="Apply Font Settings" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="18,8" Click="OnApplyLabelStyleClicked" />
-                    <Button Content="Restore Default" CornerRadius="8" Padding="14,8" Click="OnRestoreLabelStyleClicked" />
+                    <Button x:Name="ApplyFontBtn" Content="Apply Font Settings" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="18,8" Click="OnApplyLabelStyleClicked" />
+                    <Button x:Name="RestoreFontBtn" Content="Restore Default" CornerRadius="8" Padding="14,8" Click="OnRestoreLabelStyleClicked" />
                 </StackPanel>
             </Grid>
 
             <TextBlock
+                x:Name="FontsNoteText"
                 Text="Note: Windows saves IconFont (LOGFONTW) safely in your user registry with a backup. Drop shadow updates quickly; font family and size apply fully after signing out and back in."
                 FontSize="12"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"

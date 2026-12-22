@@ -8,21 +8,20 @@
         <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
 
             <!-- Title matching macOS Tahoe "Appearance" -->
-            <TextBlock Text="Appearance" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock x:Name="AppearanceTitleText" Text="Appearance" Style="{StaticResource PageTitleStyle}" />
 
-            <!-- SECTION: THEME & DEFAULT FOLDER COLOR (mirrors macOS screenshot layout!) -->
+            <!-- SECTION: THEME & DEFAULT FOLDER COLOR -->
             <StackPanel Spacing="8">
-                <TextBlock Text="Theme" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="ThemeSectionText" Text="Theme" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
                 <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
                     <StackPanel>
-                        <!-- Row: App Light / Dark / System -->
                         <Grid Padding="20,14" ColumnSpacing="14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Appearance Mode" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock x:Name="AppearanceModeText" Text="Appearance Mode" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
                             <ComboBox x:Name="ThemeCombo" Grid.Column="1" Width="170" SelectionChanged="OnThemeChanged">
                                 <ComboBoxItem Content="Automatic (System)" Tag="System" />
                                 <ComboBoxItem Content="Light" Tag="Light" />
@@ -38,7 +37,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Window Material" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock x:Name="WindowMaterialText" Text="Window Material" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
                             <ComboBox x:Name="BackdropCombo" Grid.Column="1" Width="170" SelectionChanged="OnBackdropChanged">
                                 <ComboBoxItem Content="Mica" Tag="Mica" />
                                 <ComboBoxItem Content="Mica Alt" Tag="MicaAlt" />
@@ -51,13 +50,13 @@
 
             <!-- SECTION: DEFAULT ICON & FOLDER STYLE (macOS Tahoe "Icon & widget style" card!) -->
             <StackPanel Spacing="8">
-                <TextBlock Text="Icon &amp; Folder Style" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="IconFolderStyleSectionText" Text="Icon &amp; Folder Style" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
                 <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
                     <StackPanel>
                         <!-- Row: Live Material Tiles -->
                         <StackPanel Padding="20,16" Spacing="12">
-                            <TextBlock Text="Default style for new folders and System &amp; Apps" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="IconFolderSubText" Text="Default style for new folders and System &amp; Apps" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <GridView
                                 x:Name="DefaultStyleGrid"
                                 SelectionMode="Single"
@@ -78,7 +77,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Folder Color" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock x:Name="FolderColorLabel" Text="Folder Color" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
                             <StackPanel x:Name="DefaultColorRow" Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" />
                         </Grid>
 
@@ -91,7 +90,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Sync Folder Color with Windows Accent" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="SyncAccentTitleText" Text="Sync Folder Color with Windows Accent" FontSize="14" FontWeight="Medium" />
                                 <TextBlock x:Name="SystemAccentCaption" Text="Automatic updates when system accent changes." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
                             <ToggleSwitch x:Name="GlobalSyncToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnGlobalSyncToggled" />
@@ -117,7 +116,7 @@
                             VerticalAlignment="Center" />
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock Text="Apply to all" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ApplyToAllLabel" Text="Apply to all" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" />
                             <ToggleSwitch x:Name="ApplyToAllToggle" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" Toggled="OnApplyToAllToggled" />
                         </StackPanel>
 

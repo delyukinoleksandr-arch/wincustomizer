@@ -283,6 +283,22 @@ public sealed class FolderCustomizationEngine
         catch { }
     }
 
+    /// <summary>Returns true if a folder's desktop.ini currently references a WindowsCustomizer icon.</summary>
+    public static bool HasWindowsCustomizerIcon(string folderPath)
+    {
+        try
+        {
+            string iniPath = Path.Combine(folderPath, "desktop.ini");
+            if (!File.Exists(iniPath)) return false;
+            string text = ReadDesktopIniText(iniPath);
+            return text.Contains("WindowsCustomizer", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool IsProtectedSystemPath(string path)
     {
         string normalized = BackupManager.NormalizePath(path);

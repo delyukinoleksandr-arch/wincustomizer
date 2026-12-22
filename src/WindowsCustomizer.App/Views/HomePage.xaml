@@ -9,9 +9,10 @@
 
             <!-- Header -->
             <StackPanel Spacing="6">
-                <TextBlock Text="OVERVIEW" Style="{StaticResource SectionEyebrowStyle}" />
+                <TextBlock x:Name="HomeEyebrowText" Text="OVERVIEW" Style="{StaticResource SectionEyebrowStyle}" />
                 <TextBlock Text="Windows Customizer" Style="{StaticResource PageTitleStyle}" />
                 <TextBlock
+                    x:Name="HomeSubtitleText"
                     Text="Personalize original Windows 11 folder icons with custom colors and optical Liquid Glass materials — without replacing their native shape or identity."
                     Style="{StaticResource PageSubtitleStyle}"
                     MaxWidth="680"
@@ -49,12 +50,14 @@
                         </Border>
 
                         <TextBlock
+                            x:Name="HeroTitleText"
                             Text="Folder Customization Studio"
                             FontSize="22"
                             FontWeight="SemiBold"
                             TextWrapping="Wrap" />
 
                         <TextBlock
+                            x:Name="HeroDescText"
                             Text="Pick any color, sync automatically with your Windows accent color, sculpt light with our multi-layer Liquid Glass renderer, and apply real ICO assets safely with automatic backups."
                             FontSize="13.5"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -64,17 +67,20 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
                             <Button
+                                x:Name="HomeFoldersBtn"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Content="Customize Folders"
                                 Padding="16,8"
                                 CornerRadius="8"
                                 Click="OnOpenIconsClicked" />
                             <Button
+                                x:Name="HomeSystemBtn"
                                 Content="System &amp; Apps"
                                 Padding="14,8"
                                 CornerRadius="8"
                                 Click="OnOpenSystemClicked" />
                             <Button
+                                x:Name="HomeFontsBtn"
                                 Content="Fonts"
                                 Padding="14,8"
                                 CornerRadius="8"
@@ -116,7 +122,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE8B7;" FontSize="15" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="CUSTOMIZED FOLDERS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="MetricFoldersLabel" Text="CUSTOMIZED FOLDERS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock x:Name="FolderCountText" Text="0" FontSize="30" FontWeight="SemiBold" />
                         <TextBlock x:Name="BackupStatusText" Text="0 backups preserved" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -128,7 +134,7 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE790;" FontSize="15" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="WINDOWS ACCENT" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="MetricAccentLabel" Text="WINDOWS ACCENT" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                             <Border x:Name="AccentSwatch" Width="32" Height="32" CornerRadius="9" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" />
@@ -145,9 +151,9 @@
                     <StackPanel Spacing="8">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <FontIcon Glyph="&#xE895;" FontSize="15" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="STATUS &amp; VERSION" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="MetricVersionLabel" Text="STATUS &amp; VERSION" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock x:Name="VersionText" Text="v0.4.0" FontSize="26" FontWeight="SemiBold" />
+                        <TextBlock x:Name="VersionText" Text="v0.5.0" FontSize="26" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateSummaryText" Text="Up to date · Check GitHub Releases" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>
@@ -165,12 +171,13 @@
                     <Image x:Name="ActiveStylePreview" Width="64" Height="64" Stretch="Uniform" />
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                        <TextBlock Text="ACTIVE GLOBAL STYLE" Style="{StaticResource SectionEyebrowStyle}" />
+                        <TextBlock x:Name="GlobalStyleEyebrow" Text="ACTIVE GLOBAL STYLE" Style="{StaticResource SectionEyebrowStyle}" />
                         <TextBlock x:Name="ActiveMaterialText" Text="Liquid Glass" FontSize="18" FontWeight="SemiBold" />
                         <TextBlock x:Name="ActiveColorDetailText" Text="Applied to new folders and synced entries" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
 
                     <Button
+                        x:Name="EditStyleBtn"
                         Grid.Column="2"
                         VerticalAlignment="Center"
                         Content="Edit Style"
