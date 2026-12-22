@@ -55,18 +55,21 @@ public sealed partial class MainWindow : Window
 
     public void NavigateTo(string tag)
     {
+        // Map legacy "icons" tag smoothly to "folders"
+        if (tag == "icons") tag = "folders";
+
         Type? pageType = tag switch
         {
             "home" => typeof(HomePage),
-            "icons" => typeof(IconsPage),
+            "folders" => typeof(IconsPage),
+            "system" => typeof(SystemAppsPage),
             "appearance" => typeof(AppearancePage),
-            "themes" => typeof(ThemesPage),
+            "fonts" => typeof(FontsPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)
         };
 
-        // Ensure sidebar selection stays in sync when navigated programmatically
         foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
         {
             if (item.Tag as string == tag && !ReferenceEquals(NavView.SelectedItem, item))
@@ -89,7 +92,7 @@ public sealed partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath)) return;
 
         PendingFolderToCustomize = folderPath;
-        NavigateTo("icons");
+        NavigateTo("folders");
 
         if (ContentFrame.Content is IconsPage iconsPage)
         {

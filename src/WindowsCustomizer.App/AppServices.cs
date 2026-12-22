@@ -95,7 +95,12 @@ public sealed class AppServices : IDisposable
             LastUpdateInfo = info;
             if (info.IsUpdateAvailable)
             {
-                StatusNotification?.Invoke(this, $"New update available: v{info.LatestVersion}. Open Updates to download.");
+                bool skipped = !string.IsNullOrWhiteSpace(Settings.SkippedUpdateVersion)
+                    && string.Equals(Settings.SkippedUpdateVersion, info.LatestVersion, StringComparison.OrdinalIgnoreCase);
+                if (!skipped)
+                {
+                    StatusNotification?.Invoke(this, $"New update available: v{info.LatestVersion}. Open Updates to install or skip.");
+                }
             }
             StateChanged?.Invoke(this, EventArgs.Empty);
         }

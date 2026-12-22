@@ -1,19 +1,43 @@
+using Microsoft.UI;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.UI;
+using WindowsCustomizer.App.Helpers;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.App.Views;
 
 public sealed partial class AppearancePage : Page
 {
+    private static readonly string[] ColorPresets = ["#0A84FF", "#BF5AF2", "#FF375F", "#FF453A", "#FF9F0A", "#FFD60A", "#30D158", "#8E8E93"];
+
+    private static readonly FolderMaterial[] ShowcaseMaterials =
+    [
+        FolderMaterial.Standard,
+        FolderMaterial.Matte,
+        FolderMaterial.Glossy,
+        FolderMaterial.Metallic,
+        FolderMaterial.FrostedGlass,
+        FolderMaterial.LiquidGlass,
+        FolderMaterial.ClearGlass
+    ];
+
     private readonly AppServices _services;
+    private readonly List<Button> _swatchButtons = new();
+    private readonly List<(FolderMaterial Material, Image Img)> _styleThumbs = new();
     private bool _loading;
 
     public AppearancePage()
     {
         _services = App.Services;
         InitializeComponent();
+
+        BuildColorCircles();
+        BuildStyleTiles();
+        DefaultStyleGrid.SelectionChanged += OnDefaultStyleChanged;
+
         Loaded += OnLoaded;
     }
 
@@ -22,87 +46,124 @@ public sealed partial class AppearancePage : Page
         _loading = true;
         SelectByTag(ThemeCombo, _services.Settings.Theme.ToString());
         SelectByTag(BackdropCombo, _services.Settings.Backdrop.ToString());
-        SelectByTag(DefaultMaterialCombo, _services.Settings.GlobalMaterial.ToString());
         GlobalSyncToggle.IsOn = _services.Settings.SyncWithWindowsAccent;
+        SystemAccentCaption.Text = $"System accent: {_services.CurrentAccentHex.ToUpperInvariant()}";
 
-        PopulateLabelFonts();
-        var (font, pt, shadow) = _services.LabelStyleManager.GetCurrent();
-        LabelFontCombo.SelectedItem = LabelFontCombo.Items.OfType<string>().FirstOrDefault(f => string.Equals(f, font, StringComparison.OrdinalIgnoreCase)) ?? "Segoe UI";
-        LabelSizeSlider.Value = pt;
-        LabelShadowToggle.IsOn = shadow;
+        foreach (var obj in DefaultStyleGrid.Items)
+        {
+            if (obj is GridViewItem gvi && gvi.Tag is FolderMaterial m && m == _services.Settings.GlobalMaterial)
+            {
+                DefaultStyleGrid.SelectedItem = gvi;
+                break;
+            }
+        }
         _loading = false;
-        UpdateLabelPreview();
+
+        HighlightColorCircle();
+        RenderStyleThumbnailsAsync();
     }
 
-    private void PopulateLabelFonts()
+    private void BuildColorCircles()
     {
-        if (LabelFontCombo.Items.Count > 0) return;
-        string[] preferred =
-        [
-            "Segoe UI Variable Text",
-            "Segoe UI Variable Display",
-            "Segoe UI",
-            "Arial",
-            "Calibri",
-            "Consolas",
-            "Cascadia Code",
-            "Verdana",
-            "Tahoma",
-            "Georgia",
-            "SF Pro Display",
-            "SF Pro Text",
-            "Inter",
-            "Roboto",
-            "Helvetica Neue"
-        ];
-        foreach (string f in preferred)
+        DefaultColorRow.Children.Clear();
+        _swatchButtons.Clear();
+        foreach (string hex in ColorPresets)
         {
-            LabelFontCombo.Items.Add(f);
+            var btn = new Button
+            {
+                Width = 24,
+                Height = 24,
+                Padding = new Thickness(0),
+                CornerRadius = new CornerRadius(12),
+                Background = BitmapHelper.BrushFromHex(hex),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(65, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                Tag = hex
+            };
+            ToolTipService.SetToolTip(btn, hex);
+            btn.Click += (_, _) =>
+            {
+                _loading = true;
+                GlobalSyncToggle.IsOn = false;
+                _loading = false;
+                _services.Settings.SyncWithWindowsAccent = false;
+                _services.Settings.GlobalColorHex = hex;
+                _services.SaveSettings();
+                HighlightColorCircle();
+                RenderStyleThumbnailsAsync();
+            };
+            _swatchButtons.Add(btn);
+            DefaultColorRow.Children.Add(btn);
         }
     }
 
-    private void UpdateLabelPreview()
+    private void HighlightColorCircle()
     {
-        string face = LabelFontCombo.SelectedItem as string ?? "Segoe UI";
-        int pt = (int)Math.Round(LabelSizeSlider.Value);
-        LabelSizeValueText.Text = $"{pt} pt";
-        try { LabelPreviewText.FontFamily = new FontFamily(face); } catch { }
-        LabelPreviewText.FontSize = pt * 1.33;
-        LabelPreviewText.Opacity = LabelShadowToggle.IsOn ? 1.0 : 0.90;
+        string activeHex = _services.EffectiveGlobalColorHex;
+        foreach (var btn in _swatchButtons)
+        {
+            bool active = !_services.Settings.SyncWithWindowsAccent
+                && btn.Tag is string h
+                && string.Equals(h, activeHex, StringComparison.OrdinalIgnoreCase);
+            btn.BorderBrush = active
+                ? new SolidColorBrush(Colors.White)
+                : new SolidColorBrush(Color.FromArgb(65, 255, 255, 255));
+            btn.BorderThickness = new Thickness(active ? 2.5 : 1);
+        }
     }
 
-    private void OnLabelPreviewChanged(object sender, object e)
+    private void BuildStyleTiles()
     {
-        if (_loading) return;
-        UpdateLabelPreview();
+        DefaultStyleGrid.Items.Clear();
+        _styleThumbs.Clear();
+
+        foreach (var mat in ShowcaseMaterials)
+        {
+            var img = new Image { Width = 52, Height = 52, Stretch = Stretch.Uniform };
+            _styleThumbs.Add((mat, img));
+
+            string label = mat switch
+            {
+                FolderMaterial.FrostedGlass => "Frosted",
+                FolderMaterial.LiquidGlass => "Liquid Glass",
+                FolderMaterial.ClearGlass => "Clear Glass",
+                _ => MaterialParameters.DisplayName(mat)
+            };
+
+            var panel = new StackPanel { Width = 80, Padding = new Thickness(4, 8, 4, 6), Spacing = 5 };
+            panel.Children.Add(img);
+            panel.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 11,
+                FontWeight = FontWeights.Medium,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+
+            DefaultStyleGrid.Items.Add(new GridViewItem
+            {
+                Content = panel,
+                Tag = mat,
+                Margin = new Thickness(3),
+                CornerRadius = new CornerRadius(10)
+            });
+        }
     }
 
-    private void OnLabelShadowToggled(object sender, RoutedEventArgs e)
+    private void RenderStyleThumbnailsAsync()
     {
-        if (_loading) return;
-        UpdateLabelPreview();
-    }
-
-    private void OnApplyLabelStyleClicked(object sender, RoutedEventArgs e)
-    {
-        string face = LabelFontCombo.SelectedItem as string ?? "Segoe UI";
-        int pt = (int)Math.Round(LabelSizeSlider.Value);
-        bool shadow = LabelShadowToggle.IsOn;
-        var (ok, msg) = _services.LabelStyleManager.Apply(face, pt, shadow);
-        _services.RaiseStatus(msg);
-    }
-
-    private void OnRestoreLabelStyleClicked(object sender, RoutedEventArgs e)
-    {
-        var (ok, msg) = _services.LabelStyleManager.RestoreDefaults();
-        _loading = true;
-        var (font, pt, shadow) = _services.LabelStyleManager.GetCurrent();
-        LabelFontCombo.SelectedItem = LabelFontCombo.Items.OfType<string>().FirstOrDefault(f => string.Equals(f, font, StringComparison.OrdinalIgnoreCase)) ?? "Segoe UI";
-        LabelSizeSlider.Value = pt;
-        LabelShadowToggle.IsOn = shadow;
-        _loading = false;
-        UpdateLabelPreview();
-        _services.RaiseStatus(msg);
+        string color = _services.EffectiveGlobalColorHex;
+        var targets = _styleThumbs.ToList();
+        Task.Run(() =>
+        {
+            var rendered = targets.Select(t => (t.Img, Data: _services.Renderer.RenderPreview(color, t.Material, 88))).ToList();
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                foreach (var (img, data) in rendered) img.Source = BitmapHelper.ToWriteableBitmap(data);
+            });
+        });
     }
 
     private static void SelectByTag(ComboBox combo, string tag)
@@ -145,12 +206,14 @@ public sealed partial class AppearancePage : Page
         _services.Settings.SyncWithWindowsAccent = GlobalSyncToggle.IsOn;
         if (GlobalSyncToggle.IsOn) _services.Settings.GlobalColorHex = _services.CurrentAccentHex;
         _services.SaveSettings();
+        HighlightColorCircle();
+        RenderStyleThumbnailsAsync();
     }
 
-    private void OnDefaultMaterialChanged(object sender, SelectionChangedEventArgs e)
+    private void OnDefaultStyleChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        if (DefaultMaterialCombo.SelectedItem is ComboBoxItem item && Enum.TryParse<FolderMaterial>(item.Tag as string, out var mat))
+        if (DefaultStyleGrid.SelectedItem is GridViewItem gvi && gvi.Tag is FolderMaterial mat)
         {
             _services.Settings.GlobalMaterial = mat;
             _services.Settings.GlobalParameters = MaterialParameters.DefaultFor(mat);

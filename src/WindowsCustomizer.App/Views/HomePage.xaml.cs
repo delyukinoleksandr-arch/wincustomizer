@@ -128,7 +128,17 @@ public sealed partial class HomePage : Page
 
     private void OnOpenIconsClicked(object sender, RoutedEventArgs e)
     {
-        App.MainWindowInstance?.NavigateTo("icons");
+        App.MainWindowInstance?.NavigateTo("folders");
+    }
+
+    private void OnOpenSystemClicked(object sender, RoutedEventArgs e)
+    {
+        App.MainWindowInstance?.NavigateTo("system");
+    }
+
+    private void OnOpenFontsClicked(object sender, RoutedEventArgs e)
+    {
+        App.MainWindowInstance?.NavigateTo("fonts");
     }
 
     private void OnOpenUpdatesClicked(object sender, RoutedEventArgs e)

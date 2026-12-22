@@ -8,6 +8,7 @@ namespace WindowsCustomizer.App.Views;
 public sealed partial class UpdatesPage : Page
 {
     private readonly AppServices _services;
+    private bool _loading;
 
     public UpdatesPage()
     {
@@ -18,7 +19,10 @@ public sealed partial class UpdatesPage : Page
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loading = true;
         InstalledVersionText.Text = $"Installed: v{GitHubUpdateManager.CurrentAppVersion}";
+        AutoCheckToggle.IsOn = _services.Settings.CheckUpdatesOnStartup;
+        _loading = false;
 
         if (_services.LastUpdateInfo is not null)
         {
@@ -30,10 +34,14 @@ public sealed partial class UpdatesPage : Page
         }
     }
 
-    private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
+    private void OnAutoCheckToggled(object sender, RoutedEventArgs e)
     {
-        await CheckNowAsync();
+        if (_loading) return;
+        _services.Settings.CheckUpdatesOnStartup = AutoCheckToggle.IsOn;
+        _services.SaveSettingsQuiet();
     }
+
+    private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e) => await CheckNowAsync();
 
     private async Task CheckNowAsync()
     {
@@ -71,22 +79,27 @@ public sealed partial class UpdatesPage : Page
             ? Visibility.Collapsed
             : Visibility.Visible;
 
+        bool isSkipped = !string.IsNullOrWhiteSpace(_services.Settings.SkippedUpdateVersion)
+            && string.Equals(_services.Settings.SkippedUpdateVersion, info.LatestVersion, StringComparison.OrdinalIgnoreCase);
+
         if (info.IsUpdateAvailable)
         {
-            StatusBadgeText.Text = "Update available";
-            DownloadVerifyButton.Visibility = string.IsNullOrWhiteSpace(info.InstallerDownloadUrl)
-                ? Visibility.Collapsed
-                : Visibility.Visible;
+            StatusBadgeText.Text = isSkipped ? "Skipped" : "Update available";
+            UpdatePromptTitle.Text = $"Version v{info.LatestVersion} is available";
+            UpdateChoicePanel.Visibility = Visibility.Visible;
+            DownloadVerifyButton.IsEnabled = !string.IsNullOrWhiteSpace(info.InstallerDownloadUrl);
+            SkipVersionButton.Content = isSkipped ? "Skipped" : "Skip Version";
+            SkipVersionButton.IsEnabled = !isSkipped;
         }
         else if (info.Succeeded)
         {
             StatusBadgeText.Text = "Up to date";
-            DownloadVerifyButton.Visibility = Visibility.Collapsed;
+            UpdateChoicePanel.Visibility = Visibility.Collapsed;
         }
         else
         {
-            StatusBadgeText.Text = "Check failed";
-            DownloadVerifyButton.Visibility = Visibility.Collapsed;
+            StatusBadgeText.Text = "Unavailable";
+            UpdateChoicePanel.Visibility = Visibility.Collapsed;
         }
 
         if (!string.IsNullOrWhiteSpace(info.ReleaseNotes))
@@ -95,14 +108,23 @@ public sealed partial class UpdatesPage : Page
         }
     }
 
+    private void OnSkipVersionClicked(object sender, RoutedEventArgs e)
+    {
+        var info = _services.LastUpdateInfo;
+        if (info is null) return;
+        _services.Settings.SkippedUpdateVersion = info.LatestVersion;
+        _services.SaveSettingsQuiet();
+        SkipVersionButton.Content = "Skipped";
+        SkipVersionButton.IsEnabled = false;
+        StatusBadgeText.Text = "Skipped";
+        _services.RaiseStatus($"Skipped update v{info.LatestVersion}. You can still install it anytime here.");
+    }
+
     private void OnOpenReleasePageClicked(object sender, RoutedEventArgs e)
     {
         string? url = _services.LastUpdateInfo?.ReleasePageUrl;
         if (string.IsNullOrWhiteSpace(url)) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-        }
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch { }
     }
 
@@ -121,7 +143,7 @@ public sealed partial class UpdatesPage : Page
 
             if (verified && !string.IsNullOrEmpty(filePath))
             {
-                StatusBadgeText.Text = "Verified";
+                StatusBadgeText.Text = "Verified & Ready";
                 try
                 {
                     Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });

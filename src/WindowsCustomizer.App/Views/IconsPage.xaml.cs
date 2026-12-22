@@ -9,18 +9,19 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.System;
 using Windows.UI;
 using WindowsCustomizer.App.Helpers;
-using WindowsCustomizer.Core.Integration;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Rendering;
 using WindowsCustomizer.Core.Storage;
 
 namespace WindowsCustomizer.App.Views;
 
+/// <summary>
+/// Dedicated macOS Tahoe-inspired Folders Customization studio.
+/// Editing a folder modifies ONLY that folder — never silently overwriting other folders or system icons.
+/// </summary>
 public sealed partial class IconsPage : Page
 {
-    // Apple macOS Tahoe-inspired primary color circles shown directly on the main Customize panel
     private static readonly string[] PrimaryColors = ["#0A84FF", "#30D158", "#FFD60A", "#FF9F0A", "#FF453A", "#BF5AF2", "#8E8E93"];
-    // Secondary extended swatches inside the Custom Color (+) popover
     private static readonly string[] ExtendedColors = ["#0078D4", "#06B6D4", "#6366F1", "#EC4899", "#334155", "#1E293B", "#EAECEF"];
 
     private static readonly FolderMaterial[] AllMaterials =
@@ -50,7 +51,6 @@ public sealed partial class IconsPage : Page
 
     private readonly List<(FolderMaterial Material, Image Thumbnail)> _materialThumbs = new();
     private readonly List<Button> _swatchButtons = new();
-    private List<DiscoveredShortcut> _cachedShortcuts = new();
 
     private int _previewVersion;
     private int _thumbsVersion;
@@ -68,7 +68,6 @@ public sealed partial class IconsPage : Page
         BuildEmojiPresets();
         LoadFromGlobalStyle();
 
-        // Wire events after InitializeComponent so WinUI never fires premature callbacks during XAML construction
         MaterialGrid.SelectionChanged += OnMaterialSelectionChanged;
         SyncAccentToggle.Toggled += OnSyncAccentToggled;
         FilesInsideToggle.Toggled += OnFilesInsideToggled;
@@ -84,7 +83,6 @@ public sealed partial class IconsPage : Page
         SpecularSlider.ValueChanged += OnOpticsSliderChanged;
         FrostSlider.ValueChanged += OnOpticsSliderChanged;
         AberrationSlider.ValueChanged += OnOpticsSliderChanged;
-        EnableAppsBetaToggle.Toggled += OnAppsBetaToggled;
 
         _isReady = true;
         Loaded += OnLoaded;
@@ -114,17 +112,13 @@ public sealed partial class IconsPage : Page
         _thumbsDebounceTimer?.Stop();
         _saveDebounceTimer?.Stop();
 
-        if (_editingFolderPath is null)
-        {
-            FlushGlobalDraft();
-        }
+        if (_editingFolderPath is null) FlushGlobalDraft();
     }
 
     private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
     {
         double w = e.NewSize.Width;
-        bool narrowHeader = w < 640;
-        if (narrowHeader)
+        if (w < 640)
         {
             HeaderBtnCol.Width = new GridLength(0);
             Grid.SetColumn(HeaderActionsPanel, 0);
@@ -157,16 +151,11 @@ public sealed partial class IconsPage : Page
             }
         }
 
-        bool compactRows = w < 660;
+        bool compactRows = w < 620;
         if (compactRows != _isCompactRows)
         {
             _isCompactRows = compactRows;
-            if (_pageActive)
-            {
-                if (FoldersSectionPanel.Visibility == Visibility.Visible) RefreshFoldersListAsync();
-                if (SystemSectionPanel.Visibility == Visibility.Visible) RefreshSystemIconsListAsync();
-                if (AppsSectionPanel.Visibility == Visibility.Visible && _services.Settings.EnableThirdPartyAppIconsBeta) RefreshAppsListAsync(rescanDesktop: false);
-            }
+            if (_pageActive) RefreshFoldersListAsync();
         }
     }
 
@@ -291,13 +280,7 @@ public sealed partial class IconsPage : Page
                 _ => MaterialParameters.DisplayName(mat)
             };
 
-            var panel = new StackPanel
-            {
-                Width = 68,
-                Padding = new Thickness(3, 6, 3, 5),
-                Spacing = 4,
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
+            var panel = new StackPanel { Width = 68, Padding = new Thickness(3, 6, 3, 5), Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
             panel.Children.Add(img);
             panel.Children.Add(new TextBlock
             {
@@ -309,13 +292,7 @@ public sealed partial class IconsPage : Page
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
 
-            var item = new GridViewItem
-            {
-                Content = panel,
-                Tag = mat,
-                Margin = new Thickness(2),
-                CornerRadius = new CornerRadius(10)
-            };
+            var item = new GridViewItem { Content = panel, Tag = mat, Margin = new Thickness(2), CornerRadius = new CornerRadius(10) };
             ToolTipService.SetToolTip(item, MaterialParameters.Description(mat));
             MaterialGrid.Items.Add(item);
         }
@@ -356,8 +333,6 @@ public sealed partial class IconsPage : Page
         SetSelectedColor(_selectedColorHex, true, true, true);
         LoadParamsIntoControls(_selectedParams);
         UpdateOpticsVisibility();
-        EnableAppsBetaToggle.IsOn = _services.Settings.EnableThirdPartyAppIconsBeta;
-        AppsBetaActionsPanel.Visibility = _services.Settings.EnableThirdPartyAppIconsBeta ? Visibility.Visible : Visibility.Collapsed;
         UpdateTargetHeaderUi(null, isSingleFolder: false);
         _suppressUiEvents = false;
     }
@@ -393,13 +368,15 @@ public sealed partial class IconsPage : Page
             ClearTargetBtn.Visibility = Visibility.Visible;
             PrimaryApplyBtn.Content = $"Apply to \"{folderName}\"";
             RestoreTargetBtn.Visibility = Visibility.Visible;
+            ApplyAllFoldersBtn.Visibility = Visibility.Collapsed;
         }
         else
         {
-            EditingTargetLabel.Text = "Global Style";
+            EditingTargetLabel.Text = "New Folder Preset";
             ClearTargetBtn.Visibility = Visibility.Collapsed;
-            PrimaryApplyBtn.Content = "Apply to All (Folders & System)";
+            PrimaryApplyBtn.Content = "Add & Customize Folder…";
             RestoreTargetBtn.Visibility = Visibility.Collapsed;
+            ApplyAllFoldersBtn.Visibility = _services.Settings.Folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -463,9 +440,7 @@ public sealed partial class IconsPage : Page
     {
         bool hasPhoto = !string.IsNullOrWhiteSpace(_selectedParams.CustomImagePath) && File.Exists(_selectedParams.CustomImagePath);
         ClearPhotoBtn.Visibility = hasPhoto ? Visibility.Visible : Visibility.Collapsed;
-        CustomPhotoLabel.Text = hasPhoto
-            ? $"Selected: {System.IO.Path.GetFileName(_selectedParams.CustomImagePath)}"
-            : "No photo selected";
+        CustomPhotoLabel.Text = hasPhoto ? $"Selected: {System.IO.Path.GetFileName(_selectedParams.CustomImagePath)}" : "No photo selected";
     }
 
     private void SetSelectedColor(string hex, bool updateHexBox, bool updateRgb, bool updatePicker)
@@ -506,11 +481,7 @@ public sealed partial class IconsPage : Page
     private void SchedulePersistDraft()
     {
         if (_editingFolderPath is not null) return;
-        _saveDebounceTimer ??= CreateTimer(320, () =>
-        {
-            if (_editingFolderPath is not null) return;
-            FlushGlobalDraft();
-        });
+        _saveDebounceTimer ??= CreateTimer(320, () => { if (_editingFolderPath is null) FlushGlobalDraft(); });
         _saveDebounceTimer.Stop();
         _saveDebounceTimer.Start();
     }
@@ -518,18 +489,11 @@ public sealed partial class IconsPage : Page
     private void SchedulePreviewRender(bool immediate)
     {
         if (!string.IsNullOrWhiteSpace(_selectedParams.CustomImagePath) && File.Exists(_selectedParams.CustomImagePath))
-        {
             PreviewCustomLabel.Text = System.IO.Path.GetFileName(_selectedParams.CustomImagePath);
-        }
         else if (_selectedMaterial == FolderMaterial.Original)
-        {
             PreviewCustomLabel.Text = "Original Win11";
-        }
         else
-        {
-            string badge = string.IsNullOrWhiteSpace(_selectedParams.EmojiGlyph) ? "" : $" · {_selectedParams.EmojiGlyph}";
-            PreviewCustomLabel.Text = $"{MaterialParameters.DisplayName(_selectedMaterial)} · {_selectedColorHex}{badge}";
-        }
+            PreviewCustomLabel.Text = $"{MaterialParameters.DisplayName(_selectedMaterial)} · {_selectedColorHex}{(string.IsNullOrWhiteSpace(_selectedParams.EmojiGlyph) ? "" : $" · {_selectedParams.EmojiGlyph}")}";
 
         if (immediate)
         {
@@ -553,23 +517,13 @@ public sealed partial class IconsPage : Page
         {
             var master = _services.Renderer.RenderMaster512(color, mat, matParams);
             if (version != Volatile.Read(ref _previewVersion)) return;
-
             var r256 = SystemFolderAssetProvider.ResizeBilinear(master, 256, 256);
-            var r48 = SystemFolderAssetProvider.ResizeBilinear(master, 48, 48);
-            var r32 = SystemFolderAssetProvider.ResizeBilinear(master, 32, 32);
-            var r24 = SystemFolderAssetProvider.ResizeBilinear(master, 24, 24);
-            var r16 = SystemFolderAssetProvider.ResizeBilinear(master, 16, 16);
-
             if (version != Volatile.Read(ref _previewVersion)) return;
 
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (!_pageActive || version != Volatile.Read(ref _previewVersion)) return;
                 PreviewCustomImg.Source = BitmapHelper.ToWriteableBitmap(r256);
-                Size48Img.Source = BitmapHelper.ToWriteableBitmap(r48);
-                Size32Img.Source = BitmapHelper.ToWriteableBitmap(r32);
-                Size24Img.Source = BitmapHelper.ToWriteableBitmap(r24);
-                Size16Img.Source = BitmapHelper.ToWriteableBitmap(r16);
             });
         });
     }
@@ -593,7 +547,6 @@ public sealed partial class IconsPage : Page
         string color = _selectedColorHex;
         var selectedMat = _selectedMaterial;
         var selectedParams = _selectedParams;
-
         var targets = _materialThumbs.Where(t => t.Material != FolderMaterial.Original).ToList();
 
         Task.Run(() =>
@@ -602,7 +555,6 @@ public sealed partial class IconsPage : Page
             foreach (var (mat, img) in targets)
             {
                 if (version != Volatile.Read(ref _thumbsVersion)) return;
-                // Keep thumbnails pure material previews (without photo override so user can switch back easily!)
                 var p = (mat == selectedMat ? selectedParams : MaterialParameters.DefaultFor(mat)) with
                 {
                     CustomImagePath = null,
@@ -611,58 +563,134 @@ public sealed partial class IconsPage : Page
                 };
                 rendered.Add((img, _services.Renderer.RenderPreview(color, mat, 96, p)));
             }
-
             if (version != Volatile.Read(ref _thumbsVersion)) return;
 
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (!_pageActive || version != Volatile.Read(ref _thumbsVersion)) return;
-                foreach (var (img, data) in rendered)
-                    img.Source = BitmapHelper.ToWriteableBitmap(data);
+                foreach (var (img, data) in rendered) img.Source = BitmapHelper.ToWriteableBitmap(data);
             });
         });
     }
 
-    private Border BuildResponsiveCard(UIElement iconsSlot, UIElement infoSlot, UIElement actionsSlot, bool isSelected = false)
+    private void RefreshFoldersListAsync()
     {
-        var grid = new Grid { ColumnSpacing = 12, RowSpacing = 10 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var snapshot = _services.Settings.Folders.ToList();
+        string accentHex = _services.CurrentAccentHex;
+        string? editing = _editingFolderPath;
 
-        grid.Children.Add(iconsSlot);
-        Grid.SetColumn(infoSlot as FrameworkElement, 1);
-        grid.Children.Add(infoSlot);
+        if (editing is null)
+            ApplyAllFoldersBtn.Visibility = snapshot.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyFoldersPanel.Visibility = snapshot.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_isCompactRows)
+        Task.Run(() =>
         {
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetColumn(actionsSlot as FrameworkElement, 0);
-            Grid.SetColumnSpan(actionsSlot as FrameworkElement, 2);
-            Grid.SetRow(actionsSlot as FrameworkElement, 1);
-            if (actionsSlot is FrameworkElement fe) fe.HorizontalAlignment = HorizontalAlignment.Left;
-        }
-        else
-        {
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(actionsSlot as FrameworkElement, 2);
-            if (actionsSlot is FrameworkElement fe) fe.HorizontalAlignment = HorizontalAlignment.Right;
-        }
-        grid.Children.Add(actionsSlot);
+            var items = snapshot.Select(f =>
+            {
+                string color = f.SyncWithAccentColor ? accentHex : f.ColorHex;
+                var thumb = _services.Renderer.RenderPreview(color, f.Material, 64, f.Parameters);
+                bool exists = Directory.Exists(f.FolderPath);
+                return (Folder: f, Color: color, Thumb: thumb, Exists: exists);
+            }).ToList();
 
-        return new Border
-        {
-            Background = (Brush)Application.Current.Resources[isSelected
-                ? "CardBackgroundFillColorDefaultBrush"
-                : "CardBackgroundFillColorSecondaryBrush"],
-            BorderBrush = isSelected
-                ? (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"]
-                : (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-            BorderThickness = new Thickness(isSelected ? 1.5 : 1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(12, 10, 12, 10),
-            Child = grid
-        };
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_pageActive) return;
+                FoldersListPanel.Children.Clear();
+                EmptyFoldersPanel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                foreach (var entry in items)
+                {
+                    var folder = entry.Folder;
+                    string displayName = System.IO.Path.GetFileName(folder.FolderPath.TrimEnd('\\'));
+                    if (string.IsNullOrEmpty(displayName)) displayName = folder.FolderPath;
+
+                    var grid = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    var thumbImg = new Image { Width = 42, Height = 42, Stretch = Stretch.Uniform, Source = BitmapHelper.ToWriteableBitmap(entry.Thumb) };
+                    grid.Children.Add(thumbImg);
+
+                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+                    var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                    titleRow.Children.Add(new TextBlock { Text = displayName, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                    titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Color), VerticalAlignment = VerticalAlignment.Center });
+                    string tag = !string.IsNullOrWhiteSpace(folder.Parameters.CustomImagePath)
+                        ? "Photo"
+                        : $"{MaterialParameters.DisplayName(folder.Material)}{(string.IsNullOrWhiteSpace(folder.Parameters.EmojiGlyph) ? "" : $" · {folder.Parameters.EmojiGlyph}")}";
+                    titleRow.Children.Add(new TextBlock { Text = tag, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
+                    if (!entry.Exists)
+                        titleRow.Children.Add(new TextBlock { Text = "(Missing)", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.OrangeRed), VerticalAlignment = VerticalAlignment.Center });
+                    info.Children.Add(titleRow);
+                    info.Children.Add(new TextBlock { Text = folder.FolderPath, FontSize = 11, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
+                    Grid.SetColumn(info, 1);
+                    grid.Children.Add(info);
+
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+                    var editBtn = new Button { Content = "Edit", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
+                    editBtn.Click += (_, _) => LoadFolderForEditing(folder);
+                    actions.Children.Add(editBtn);
+
+                    if (entry.Exists)
+                    {
+                        var openBtn = new Button { Content = "Open", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                        openBtn.Click += (_, _) =>
+                        {
+                            try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder.FolderPath}\"") { UseShellExecute = true }); }
+                            catch { }
+                        };
+                        actions.Children.Add(openBtn);
+                    }
+
+                    var revertBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                    revertBtn.Click += async (_, _) =>
+                    {
+                        if (_isBusy) return;
+                        SetBusy(true);
+                        try
+                        {
+                            var res = await _services.RestoreFolderAsync(folder.FolderPath);
+                            if (string.Equals(_editingFolderPath, folder.FolderPath, StringComparison.OrdinalIgnoreCase))
+                            {
+                                LoadFromGlobalStyle();
+                                SchedulePreviewRender(immediate: true);
+                            }
+                            _services.RaiseStatus(res.Message);
+                            RefreshFoldersListAsync();
+                        }
+                        finally { SetBusy(false); }
+                    };
+                    actions.Children.Add(revertBtn);
+
+                    if (_isCompactRows)
+                    {
+                        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetColumn(actions, 0);
+                        Grid.SetColumnSpan(actions, 2);
+                        Grid.SetRow(actions, 1);
+                    }
+                    else
+                    {
+                        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        Grid.SetColumn(actions, 2);
+                    }
+                    grid.Children.Add(actions);
+
+                    bool isSelected = editing is not null && string.Equals(editing, folder.FolderPath, StringComparison.OrdinalIgnoreCase);
+                    FoldersListPanel.Children.Add(new Border
+                    {
+                        Background = (Brush)Application.Current.Resources[isSelected ? "CardBackgroundFillColorDefaultBrush" : "CardBackgroundFillColorSecondaryBrush"],
+                        BorderBrush = isSelected ? (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"] : (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                        BorderThickness = new Thickness(isSelected ? 1.5 : 1),
+                        CornerRadius = new CornerRadius(10),
+                        Padding = new Thickness(12, 10, 12, 10),
+                        Child = grid
+                    });
+                }
+            });
+        });
     }
 
     #region Event Handlers
@@ -681,11 +709,7 @@ public sealed partial class IconsPage : Page
         }
         else if (BgGradientBtn.IsChecked == true)
         {
-            PreviewStage.Background = new ImageBrush
-            {
-                ImageSource = BitmapHelper.ToWriteableBitmap(BuildPatternedWallpaper(640, 260)),
-                Stretch = Stretch.UniformToFill
-            };
+            PreviewStage.Background = new ImageBrush { ImageSource = BitmapHelper.ToWriteableBitmap(BuildPatternedWallpaper(640, 260)), Stretch = Stretch.UniformToFill };
             PreviewOriginalLabel.Foreground = new SolidColorBrush(Colors.White);
             PreviewCustomLabel.Foreground = new SolidColorBrush(Colors.White);
         }
@@ -741,9 +765,8 @@ public sealed partial class IconsPage : Page
 
     private async void OnChooseCustomPhotoClicked(object sender, RoutedEventArgs e)
     {
-        var win = App.MainWindowInstance;
-        if (win is null) return;
-        string? path = await FolderPickerHelper.PickImageAsync(win);
+        if (App.MainWindowInstance is null) return;
+        string? path = await FolderPickerHelper.PickImageAsync(App.MainWindowInstance);
         if (string.IsNullOrWhiteSpace(path)) return;
 
         _selectedParams = _selectedParams with { CustomImagePath = path, EmojiGlyph = null };
@@ -752,7 +775,6 @@ public sealed partial class IconsPage : Page
         UpdateCustomPhotoUi();
         SchedulePersistDraft();
         SchedulePreviewRender(immediate: true);
-        _services.RaiseStatus($"Selected photo: {System.IO.Path.GetFileName(path)}");
     }
 
     private void OnClearCustomPhotoClicked(object sender, RoutedEventArgs e)
@@ -806,14 +828,8 @@ public sealed partial class IconsPage : Page
     private void OnSyncAccentToggled(object sender, RoutedEventArgs e)
     {
         if (!_isReady || _suppressUiEvents) return;
-        if (SyncAccentToggle.IsOn)
-        {
-            SetSelectedColor(_services.CurrentAccentHex, true, true, true);
-        }
-        else
-        {
-            HighlightActiveSwatch();
-        }
+        if (SyncAccentToggle.IsOn) SetSelectedColor(_services.CurrentAccentHex, true, true, true);
+        else HighlightActiveSwatch();
         SchedulePersistDraft();
         SchedulePreviewRender(immediate: true);
         ScheduleMaterialThumbnailsRender(immediate: false);
@@ -826,72 +842,45 @@ public sealed partial class IconsPage : Page
         if (cleaned.Length != 6) return;
         if (ColorMath.TryParseHex(cleaned, out byte r, out byte g, out byte b))
         {
-            _suppressUiEvents = true;
-            SyncAccentToggle.IsOn = false;
-            _suppressUiEvents = false;
+            _suppressUiEvents = true; SyncAccentToggle.IsOn = false; _suppressUiEvents = false;
             SetSelectedColor(ColorMath.ToHex(r, g, b), false, true, true);
-            SchedulePersistDraft();
-            SchedulePreviewRender(immediate: true);
-            ScheduleMaterialThumbnailsRender(immediate: false);
+            SchedulePersistDraft(); SchedulePreviewRender(immediate: true); ScheduleMaterialThumbnailsRender(immediate: false);
         }
     }
 
     private void OnHexInputCommitted(object sender, RoutedEventArgs e) => CommitHexInput();
-
-    private void OnHexInputKeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == VirtualKey.Enter) CommitHexInput();
-    }
+    private void OnHexInputKeyDown(object sender, KeyRoutedEventArgs e) { if (e.Key == VirtualKey.Enter) CommitHexInput(); }
 
     private void CommitHexInput()
     {
         if (!_isReady || _suppressUiEvents) return;
         if (ColorMath.TryParseHex(HexInput.Text, out byte r, out byte g, out byte b))
         {
-            _suppressUiEvents = true;
-            SyncAccentToggle.IsOn = false;
-            _suppressUiEvents = false;
+            _suppressUiEvents = true; SyncAccentToggle.IsOn = false; _suppressUiEvents = false;
             SetSelectedColor(ColorMath.ToHex(r, g, b), true, true, true);
-            SchedulePersistDraft();
-            SchedulePreviewRender(immediate: true);
-            ScheduleMaterialThumbnailsRender(immediate: false);
+            SchedulePersistDraft(); SchedulePreviewRender(immediate: true); ScheduleMaterialThumbnailsRender(immediate: false);
         }
-        else
-        {
-            _suppressUiEvents = true;
-            HexInput.Text = _selectedColorHex;
-            _suppressUiEvents = false;
-        }
+        else { _suppressUiEvents = true; HexInput.Text = _selectedColorHex; _suppressUiEvents = false; }
     }
 
     private void OnColorPickerChanged(ColorPicker sender, ColorChangedEventArgs args)
     {
         if (!_isReady || _suppressUiEvents) return;
-        _suppressUiEvents = true;
-        SyncAccentToggle.IsOn = false;
-        _suppressUiEvents = false;
+        _suppressUiEvents = true; SyncAccentToggle.IsOn = false; _suppressUiEvents = false;
         SetSelectedColor(BitmapHelper.ToHex(args.NewColor), true, true, false);
-        SchedulePersistDraft();
-        SchedulePreviewRender(immediate: false);
-        ScheduleMaterialThumbnailsRender(immediate: false);
+        SchedulePersistDraft(); SchedulePreviewRender(immediate: false); ScheduleMaterialThumbnailsRender(immediate: false);
     }
 
     private void OnRgbChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (!_isReady || _suppressUiEvents) return;
         if (double.IsNaN(RgbRBox.Value) || double.IsNaN(RgbGBox.Value) || double.IsNaN(RgbBBox.Value)) return;
-
         byte r = (byte)Math.Clamp((int)Math.Round(RgbRBox.Value), 0, 255);
         byte g = (byte)Math.Clamp((int)Math.Round(RgbGBox.Value), 0, 255);
         byte b = (byte)Math.Clamp((int)Math.Round(RgbBBox.Value), 0, 255);
-
-        _suppressUiEvents = true;
-        SyncAccentToggle.IsOn = false;
-        _suppressUiEvents = false;
+        _suppressUiEvents = true; SyncAccentToggle.IsOn = false; _suppressUiEvents = false;
         SetSelectedColor(ColorMath.ToHex(r, g, b), true, false, true);
-        SchedulePersistDraft();
-        SchedulePreviewRender(immediate: false);
-        ScheduleMaterialThumbnailsRender(immediate: false);
+        SchedulePersistDraft(); SchedulePreviewRender(immediate: false); ScheduleMaterialThumbnailsRender(immediate: false);
     }
 
     private void OnOpticsSliderChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
@@ -918,11 +907,8 @@ public sealed partial class IconsPage : Page
             EmojiGlyph = _selectedParams.EmojiGlyph,
             CustomImagePath = _selectedParams.CustomImagePath
         };
-        _suppressUiEvents = true;
-        LoadParamsIntoControls(_selectedParams);
-        _suppressUiEvents = false;
-        SchedulePersistDraft();
-        SchedulePreviewRender(immediate: true);
+        _suppressUiEvents = true; LoadParamsIntoControls(_selectedParams); _suppressUiEvents = false;
+        SchedulePersistDraft(); SchedulePreviewRender(immediate: true);
     }
 
     private void OnSwitchToGlobalClicked(object sender, RoutedEventArgs e)
@@ -942,67 +928,40 @@ public sealed partial class IconsPage : Page
     private async void OnPrimaryApplyClicked(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
-        SetBusy(true);
-        try
+        if (_editingFolderPath is not null)
         {
-            if (_editingFolderPath is not null)
+            SetBusy(true);
+            try
             {
                 var res = await _services.AddOrApplyFolderAsync(
-                    _editingFolderPath,
-                    _selectedColorHex,
-                    _selectedMaterial,
-                    _selectedParams,
-                    followGlobal: false,
-                    syncWithAccent: SyncAccentToggle.IsOn);
+                    _editingFolderPath, _selectedColorHex, _selectedMaterial, _selectedParams,
+                    followGlobal: false, syncWithAccent: SyncAccentToggle.IsOn);
 
-                if (res.Success && _selectedMaterial == FolderMaterial.Original && string.IsNullOrWhiteSpace(_selectedParams.CustomImagePath))
+                if (res.Success && _selectedMaterial == FolderMaterial.Original && string.IsNullOrWhiteSpace(_selectedParams.CustomImagePath) && string.IsNullOrWhiteSpace(_selectedParams.EmojiGlyph))
                 {
                     LoadFromGlobalStyle();
                     SchedulePreviewRender(immediate: true);
                 }
-
                 _services.RaiseStatus(res.Message);
                 RefreshFoldersListAsync();
             }
-            else
-            {
-                FlushGlobalDraft();
-                int fOk = 0, fFail = 0;
-                if (_services.Settings.Folders.Count > 0)
-                {
-                    (fOk, fFail) = await _services.ApplyGlobalStyleToAllFoldersAsync(
-                        _selectedColorHex, _selectedMaterial, _selectedParams, SyncAccentToggle.IsOn);
-                }
-
-                int sOk = 0, sFail = 0;
-                foreach (var target in Enum.GetValues<SystemIconTarget>())
-                {
-                    var res = await _services.ApplySystemIconAsync(target, _selectedColorHex, _selectedMaterial, _selectedParams);
-                    if (res.Success) sOk++; else sFail++;
-                }
-
-                RefreshFoldersListAsync();
-                if (SystemSectionPanel.Visibility == Visibility.Visible) RefreshSystemIconsListAsync();
-
-                int totalFail = fFail + sFail;
-                _services.RaiseStatus(totalFail == 0
-                    ? $"Applied to {fOk} folder(s) & {sOk} system/ZIP icons."
-                    : $"Applied to {fOk} folder(s) & {sOk} system icons ({totalFail} failed).");
-            }
+            finally { SetBusy(false); }
         }
-        finally
+        else
         {
-            SetBusy(false);
+            await PickAndAddFolderAsync();
         }
     }
 
     private async void OnAddAndApplyFolderClicked(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
-        var window = App.MainWindowInstance;
-        if (window is null) return;
+        if (!_isBusy) await PickAndAddFolderAsync();
+    }
 
-        string? picked = await FolderPickerHelper.PickFolderAsync(window);
+    private async Task PickAndAddFolderAsync()
+    {
+        if (App.MainWindowInstance is null) return;
+        string? picked = await FolderPickerHelper.PickFolderAsync(App.MainWindowInstance);
         if (string.IsNullOrWhiteSpace(picked)) return;
 
         SetBusy(true);
@@ -1014,10 +973,24 @@ public sealed partial class IconsPage : Page
             _services.RaiseStatus(res.Message);
             RefreshFoldersListAsync();
         }
-        finally
+        finally { SetBusy(false); }
+    }
+
+    private async void OnApplyAllFoldersOnlyClicked(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _services.Settings.Folders.Count == 0) return;
+        SetBusy(true);
+        try
         {
-            SetBusy(false);
+            FlushGlobalDraft();
+            var (ok, fail) = await _services.ApplyGlobalStyleToAllFoldersAsync(
+                _selectedColorHex, _selectedMaterial, _selectedParams, SyncAccentToggle.IsOn);
+            _services.RaiseStatus(fail == 0
+                ? $"Updated {ok} folder(s). System icons were not changed."
+                : $"Updated {ok} folder(s); {fail} failed.");
+            RefreshFoldersListAsync();
         }
+        finally { SetBusy(false); }
     }
 
     private async void OnRevertTargetClicked(object sender, RoutedEventArgs e)
@@ -1032,20 +1005,17 @@ public sealed partial class IconsPage : Page
             RefreshFoldersListAsync();
             _services.RaiseStatus(res.Message);
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        finally { SetBusy(false); }
     }
 
     private async void OnRestoreAllClicked(object sender, RoutedEventArgs e)
     {
-        if (_isBusy) return;
+        if (_isBusy || (_services.Settings.Folders.Count == 0 && _services.BackupManager.EntryCount == 0)) return;
         var dialog = new ContentDialog
         {
-            Title = "Restore everything to defaults?",
-            Content = "All customized folders and system icons (ZIP, Recycle Bin, Word, This PC, Network) will be restored to their original Windows 11 appearance.",
-            PrimaryButtonText = "Restore All",
+            Title = "Restore all folders?",
+            Content = "Every folder in your list will return to its original Windows 11 icon. System icons and fonts remain untouched.",
+            PrimaryButtonText = "Restore Folders",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot
@@ -1056,409 +1026,14 @@ public sealed partial class IconsPage : Page
             SetBusy(true);
             try
             {
-                var (fOk, fFail) = await _services.RestoreAllFoldersAsync();
-                var (sOk, sFail) = await _services.RestoreAllSystemIconsAsync();
+                var (ok, fail) = await _services.RestoreAllFoldersAsync();
                 LoadFromGlobalStyle();
                 SchedulePreviewRender(immediate: true);
                 RefreshFoldersListAsync();
-                if (SystemSectionPanel.Visibility == Visibility.Visible) RefreshSystemIconsListAsync();
-                _services.RaiseStatus($"Restored {fOk} folder(s) and {sOk} system icon(s) to defaults.");
+                _services.RaiseStatus(fail == 0 ? $"Restored {ok} folder(s)." : $"Restored {ok}; {fail} failed.");
             }
-            finally
-            {
-                SetBusy(false);
-            }
+            finally { SetBusy(false); }
         }
-    }
-
-    #endregion
-
-    #region Bottom Library Panels (Folders | System & Files | Apps Beta)
-
-    private void OnCategoryTabClicked(object sender, RoutedEventArgs e)
-    {
-        bool showFolders = ReferenceEquals(sender, TabFoldersBtn);
-        bool showSystem = ReferenceEquals(sender, TabSystemBtn);
-        bool showApps = ReferenceEquals(sender, TabAppsBtn);
-
-        TabFoldersBtn.IsChecked = showFolders;
-        TabSystemBtn.IsChecked = showSystem;
-        TabAppsBtn.IsChecked = showApps;
-
-        FoldersSectionPanel.Visibility = showFolders ? Visibility.Visible : Visibility.Collapsed;
-        SystemSectionPanel.Visibility = showSystem ? Visibility.Visible : Visibility.Collapsed;
-        AppsSectionPanel.Visibility = showApps ? Visibility.Visible : Visibility.Collapsed;
-
-        if (showSystem) RefreshSystemIconsListAsync();
-        if (showApps && _services.Settings.EnableThirdPartyAppIconsBeta) RefreshAppsListAsync(rescanDesktop: true);
-    }
-
-    private void RefreshFoldersListAsync()
-    {
-        var snapshot = _services.Settings.Folders.ToList();
-        string accentHex = _services.CurrentAccentHex;
-        string? editing = _editingFolderPath;
-
-        EmptyFoldersPanel.Visibility = snapshot.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        Task.Run(() =>
-        {
-            var items = snapshot.Select(f =>
-            {
-                string color = f.SyncWithAccentColor ? accentHex : f.ColorHex;
-                var thumb = _services.Renderer.RenderPreview(color, f.Material, 64, f.Parameters);
-                bool exists = Directory.Exists(f.FolderPath);
-                return (Folder: f, Color: color, Thumb: thumb, Exists: exists);
-            }).ToList();
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!_pageActive) return;
-                FoldersListPanel.Children.Clear();
-                EmptyFoldersPanel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-                foreach (var entry in items)
-                {
-                    var folder = entry.Folder;
-                    string displayName = System.IO.Path.GetFileName(folder.FolderPath.TrimEnd('\\'));
-                    if (string.IsNullOrEmpty(displayName)) displayName = folder.FolderPath;
-
-                    var thumbImg = new Image { Width = 42, Height = 42, Stretch = Stretch.Uniform, Source = BitmapHelper.ToWriteableBitmap(entry.Thumb) };
-
-                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-                    var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                    titleRow.Children.Add(new TextBlock { Text = displayName, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                    titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Color), VerticalAlignment = VerticalAlignment.Center });
-                    string label = !string.IsNullOrWhiteSpace(folder.Parameters.CustomImagePath)
-                        ? "Photo"
-                        : MaterialParameters.DisplayName(folder.Material);
-                    titleRow.Children.Add(new TextBlock { Text = label, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
-                    if (!entry.Exists)
-                        titleRow.Children.Add(new TextBlock { Text = "(Missing)", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.OrangeRed), VerticalAlignment = VerticalAlignment.Center });
-
-                    info.Children.Add(titleRow);
-                    info.Children.Add(new TextBlock { Text = folder.FolderPath, FontSize = 11, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
-
-                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var editBtn = new Button { Content = "Edit", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
-                    editBtn.Click += (_, _) => LoadFolderForEditing(folder);
-                    actions.Children.Add(editBtn);
-
-                    if (entry.Exists)
-                    {
-                        var openBtn = new Button { Content = "Open", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
-                        openBtn.Click += (_, _) =>
-                        {
-                            try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder.FolderPath}\"") { UseShellExecute = true }); }
-                            catch { }
-                        };
-                        actions.Children.Add(openBtn);
-                    }
-
-                    var restoreBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
-                    restoreBtn.Click += async (_, _) =>
-                    {
-                        if (_isBusy) return;
-                        SetBusy(true);
-                        try
-                        {
-                            var res = await _services.RestoreFolderAsync(folder.FolderPath);
-                            if (string.Equals(_editingFolderPath, folder.FolderPath, StringComparison.OrdinalIgnoreCase))
-                            {
-                                LoadFromGlobalStyle();
-                                SchedulePreviewRender(immediate: true);
-                            }
-                            _services.RaiseStatus(res.Message);
-                            RefreshFoldersListAsync();
-                        }
-                        finally { SetBusy(false); }
-                    };
-                    actions.Children.Add(restoreBtn);
-
-                    bool isSelected = editing is not null && string.Equals(editing, folder.FolderPath, StringComparison.OrdinalIgnoreCase);
-                    FoldersListPanel.Children.Add(BuildResponsiveCard(thumbImg, info, actions, isSelected));
-                }
-            });
-        });
-    }
-
-    private void RefreshSystemIconsListAsync()
-    {
-        string color = _selectedColorHex;
-        var mat = _selectedMaterial;
-        var matParams = _selectedParams;
-        var activeMap = _services.Settings.SystemIcons.ToDictionary(s => s.Target);
-        var targets = Enum.GetValues<SystemIconTarget>();
-
-        Task.Run(() =>
-        {
-            var rows = targets.Select(t =>
-            {
-                bool hasCustom = activeMap.TryGetValue(t, out var rec);
-                var orig = _services.SystemIconManager.RenderPreview(t, color, FolderMaterial.Original, 56);
-                var preview = _services.SystemIconManager.RenderPreview(
-                    t,
-                    hasCustom ? rec!.ColorHex : color,
-                    hasCustom ? rec!.Material : mat,
-                    56,
-                    hasCustom ? rec!.Parameters : matParams);
-                return (Target: t, HasCustom: hasCustom, Record: rec, Orig: orig, Preview: preview);
-            }).ToList();
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!_pageActive) return;
-                SystemIconsListPanel.Children.Clear();
-
-                foreach (var entry in rows)
-                {
-                    var iconsPair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-                    iconsPair.Children.Add(new Image { Width = 34, Height = 34, Source = BitmapHelper.ToWriteableBitmap(entry.Orig), Opacity = 0.82 });
-                    iconsPair.Children.Add(new Image { Width = 42, Height = 42, Source = BitmapHelper.ToWriteableBitmap(entry.Preview) });
-
-                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-                    var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                    titleRow.Children.Add(new TextBlock { Text = SystemIconManager.GetDisplayName(entry.Target), FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                    if (entry.HasCustom && entry.Record is not null)
-                    {
-                        titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Record.ColorHex), VerticalAlignment = VerticalAlignment.Center });
-                        string lbl = !string.IsNullOrWhiteSpace(entry.Record.Parameters.CustomImagePath) ? "Photo" : MaterialParameters.DisplayName(entry.Record.Material);
-                        titleRow.Children.Add(new TextBlock { Text = lbl, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
-                    }
-                    info.Children.Add(titleRow);
-                    info.Children.Add(new TextBlock { Text = SystemIconManager.GetSubtitle(entry.Target), FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
-
-                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var applyBtn = new Button { Content = "Apply", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
-                    applyBtn.Click += async (_, _) =>
-                    {
-                        if (_isBusy) return;
-                        SetBusy(true);
-                        try
-                        {
-                            var res = await _services.ApplySystemIconAsync(entry.Target, _selectedColorHex, _selectedMaterial, _selectedParams);
-                            _services.RaiseStatus(res.Message);
-                            RefreshSystemIconsListAsync();
-                        }
-                        finally { SetBusy(false); }
-                    };
-                    actions.Children.Add(applyBtn);
-
-                    if (entry.HasCustom)
-                    {
-                        var restoreBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
-                        restoreBtn.Click += async (_, _) =>
-                        {
-                            if (_isBusy) return;
-                            SetBusy(true);
-                            try
-                            {
-                                var res = await _services.RestoreSystemIconAsync(entry.Target);
-                                _services.RaiseStatus(res.Message);
-                                RefreshSystemIconsListAsync();
-                            }
-                            finally { SetBusy(false); }
-                        };
-                        actions.Children.Add(restoreBtn);
-                    }
-
-                    SystemIconsListPanel.Children.Add(BuildResponsiveCard(iconsPair, info, actions));
-                }
-            });
-        });
-    }
-
-    private async void OnRestoreAllSystemIconsClicked(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true);
-        try
-        {
-            var (ok, fail) = await _services.RestoreAllSystemIconsAsync();
-            _services.RaiseStatus(fail == 0 ? $"Restored {ok} system icon(s)." : $"Restored {ok}; {fail} failed.");
-            RefreshSystemIconsListAsync();
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async void OnAppsBetaToggled(object sender, RoutedEventArgs e)
-    {
-        if (!_isReady || _suppressUiEvents) return;
-        bool enabled = EnableAppsBetaToggle.IsOn;
-        _services.Settings.EnableThirdPartyAppIconsBeta = enabled;
-        _services.SaveSettingsQuiet();
-        AppsBetaActionsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-
-        if (enabled)
-        {
-            RefreshAppsListAsync(rescanDesktop: true);
-        }
-        else
-        {
-            AppsListPanel.Children.Clear();
-            if (_services.Settings.AppShortcuts.Count > 0)
-            {
-                SetBusy(true);
-                try
-                {
-                    var (restored, failed) = await _services.RestoreAllAppShortcutsAsync();
-                    _cachedShortcuts.Clear();
-                    _services.RaiseStatus(failed == 0
-                        ? $"Apps (Beta) disabled — restored {restored} app shortcut(s)."
-                        : $"Apps (Beta) disabled — restored {restored}; {failed} failed.");
-                }
-                finally { SetBusy(false); }
-            }
-            else
-            {
-                _services.RaiseStatus("Apps (Beta) disabled.");
-            }
-        }
-    }
-
-    private void OnScanShortcutsClicked(object sender, RoutedEventArgs e) => RefreshAppsListAsync(rescanDesktop: true);
-
-    private async void OnPickShortcutClicked(object sender, RoutedEventArgs e)
-    {
-        var win = App.MainWindowInstance;
-        if (win is null) return;
-        string? lnk = await FolderPickerHelper.PickShortcutAsync(win);
-        if (string.IsNullOrWhiteSpace(lnk)) return;
-
-        SetBusy(true);
-        try
-        {
-            var res = await _services.ApplyAppShortcutIconAsync(lnk, _selectedColorHex, _selectedMaterial, _selectedParams);
-            _services.RaiseStatus(res.Message);
-            RefreshAppsListAsync(rescanDesktop: true);
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async void OnRestoreAllShortcutsClicked(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true);
-        try
-        {
-            var (ok, fail) = await _services.RestoreAllAppShortcutsAsync();
-            _services.RaiseStatus(fail == 0 ? $"Restored {ok} app shortcut(s)." : $"Restored {ok}; {fail} failed.");
-            RefreshAppsListAsync(rescanDesktop: true);
-        }
-        finally { SetBusy(false); }
-    }
-
-    private void RefreshAppsListAsync(bool rescanDesktop)
-    {
-        string color = _selectedColorHex;
-        var mat = _selectedMaterial;
-        var matParams = _selectedParams;
-        var customMap = _services.Settings.AppShortcuts.ToDictionary(s => s.ShortcutPath, StringComparer.OrdinalIgnoreCase);
-
-        Task.Run(() =>
-        {
-            if (rescanDesktop || _cachedShortcuts.Count == 0)
-            {
-                var found = _services.ShortcutIconManager.ScanUserDesktopShortcuts();
-                foreach (var c in customMap.Values)
-                {
-                    if (!found.Any(f => string.Equals(f.ShortcutPath, c.ShortcutPath, StringComparison.OrdinalIgnoreCase)) && File.Exists(c.ShortcutPath))
-                        found.Add(new DiscoveredShortcut(c.ShortcutPath, c.DisplayName, c.TargetPath, c.OriginalIconPath, c.OriginalIconIndex));
-                }
-                _cachedShortcuts = found;
-            }
-
-            var rows = _cachedShortcuts.Select(sc =>
-            {
-                bool hasCustom = customMap.TryGetValue(sc.ShortcutPath, out var rec);
-                string srcIcon = hasCustom ? rec!.OriginalIconPath : sc.IconPath;
-                int srcIdx = hasCustom ? rec!.OriginalIconIndex : sc.IconIndex;
-                var orig = _services.ShortcutIconManager.RenderPreview(srcIcon, srcIdx, sc.TargetPath, color, FolderMaterial.Original, 48);
-                var preview = _services.ShortcutIconManager.RenderPreview(
-                    srcIcon, srcIdx, sc.TargetPath,
-                    hasCustom ? rec!.ColorHex : color,
-                    hasCustom ? rec!.Material : mat,
-                    48,
-                    hasCustom ? rec!.Parameters : matParams);
-                return (Shortcut: sc, HasCustom: hasCustom, Record: rec, Orig: orig, Preview: preview);
-            }).ToList();
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!_pageActive) return;
-                AppsListPanel.Children.Clear();
-
-                if (rows.Count == 0)
-                {
-                    AppsListPanel.Children.Add(new TextBlock
-                    {
-                        Text = "No desktop shortcuts (.lnk) found. Use \"Pick Shortcut (.lnk)…\" to choose any app or game shortcut.",
-                        FontSize = 12.5,
-                        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-                        Margin = new Thickness(0, 8, 0, 8)
-                    });
-                    return;
-                }
-
-                foreach (var entry in rows)
-                {
-                    var sc = entry.Shortcut;
-                    var iconsPair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-                    if (entry.Orig is not null)
-                        iconsPair.Children.Add(new Image { Width = 34, Height = 34, Source = BitmapHelper.ToWriteableBitmap(entry.Orig), Opacity = 0.82 });
-                    if (entry.Preview is not null)
-                        iconsPair.Children.Add(new Image { Width = 40, Height = 40, Source = BitmapHelper.ToWriteableBitmap(entry.Preview) });
-
-                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-                    var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                    titleRow.Children.Add(new TextBlock { Text = sc.DisplayName, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-                    if (entry.HasCustom && entry.Record is not null)
-                    {
-                        titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Record.ColorHex), VerticalAlignment = VerticalAlignment.Center });
-                        string lbl = !string.IsNullOrWhiteSpace(entry.Record.Parameters.CustomImagePath) ? "Photo" : MaterialParameters.DisplayName(entry.Record.Material);
-                        titleRow.Children.Add(new TextBlock { Text = lbl, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
-                    }
-                    info.Children.Add(titleRow);
-                    info.Children.Add(new TextBlock { Text = sc.ShortcutPath, FontSize = 11, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
-
-                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var applyBtn = new Button { Content = "Apply", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
-                    applyBtn.Click += async (_, _) =>
-                    {
-                        if (_isBusy) return;
-                        SetBusy(true);
-                        try
-                        {
-                            var res = await _services.ApplyAppShortcutIconAsync(sc.ShortcutPath, _selectedColorHex, _selectedMaterial, _selectedParams);
-                            _services.RaiseStatus(res.Message);
-                            RefreshAppsListAsync(rescanDesktop: false);
-                        }
-                        finally { SetBusy(false); }
-                    };
-                    actions.Children.Add(applyBtn);
-
-                    if (entry.HasCustom)
-                    {
-                        var restoreBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
-                        restoreBtn.Click += async (_, _) =>
-                        {
-                            if (_isBusy) return;
-                            SetBusy(true);
-                            try
-                            {
-                                var res = await _services.RestoreAppShortcutIconAsync(sc.ShortcutPath);
-                                _services.RaiseStatus(res.Message);
-                                RefreshAppsListAsync(rescanDesktop: false);
-                            }
-                            finally { SetBusy(false); }
-                        };
-                        actions.Children.Add(restoreBtn);
-                    }
-
-                    AppsListPanel.Children.Add(BuildResponsiveCard(iconsPair, info, actions));
-                }
-            });
-        });
     }
 
     #endregion
@@ -1467,18 +1042,14 @@ public sealed partial class IconsPage : Page
     {
         _isBusy = busy;
         PrimaryApplyBtn.IsEnabled = !busy;
-        AddFolderBtn.IsEnabled = !busy;
+        ApplyAllFoldersBtn.IsEnabled = !busy;
         RestoreTargetBtn.IsEnabled = !busy;
     }
 
     private DispatcherTimer CreateTimer(int ms, Action onTick)
     {
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        t.Tick += (_, _) =>
-        {
-            t.Stop();
-            onTick();
-        };
+        t.Tick += (_, _) => { t.Stop(); onTick(); };
         return t;
     }
 
@@ -1494,7 +1065,6 @@ public sealed partial class IconsPage : Page
                 float wave1 = MathF.Exp(-MathF.Pow((ny - (0.35f + 0.16f * MathF.Sin(nx * 5.2f))) / 0.18f, 2f));
                 float wave2 = MathF.Exp(-MathF.Pow((ny - (0.70f + 0.14f * MathF.Cos(nx * 4.5f + 0.8f))) / 0.15f, 2f));
                 float grid = ((x % 32) == 0 || (y % 32) == 0) ? 0.12f : 0f;
-
                 int i = (y * w + x) * 4;
                 bgra[i] = (byte)Math.Clamp((int)((0.24f + wave1 * 0.56f + wave2 * 0.65f + grid) * 255f), 0, 255);
                 bgra[i + 1] = (byte)Math.Clamp((int)((0.11f + wave1 * 0.24f + wave2 * 0.68f + grid) * 255f), 0, 255);

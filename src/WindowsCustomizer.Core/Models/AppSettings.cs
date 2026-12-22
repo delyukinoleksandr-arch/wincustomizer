@@ -30,6 +30,7 @@ public sealed class AppSettings
 
     public string GitHubRepository { get; set; } = "delyukinoleksandr-arch/wincustomizer";
     public bool CheckUpdatesOnStartup { get; set; } = true;
+    public string? SkippedUpdateVersion { get; set; } = null;
 
     /// <summary>Opt-in beta feature allowing stylizing third-party app shortcut (.lnk) icons.</summary>
     public bool EnableThirdPartyAppIconsBeta { get; set; } = false;

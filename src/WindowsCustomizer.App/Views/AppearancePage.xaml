@@ -4,157 +4,108 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer Padding="32,20,32,36">
-        <StackPanel Spacing="22" MaxWidth="920" HorizontalAlignment="Stretch">
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
 
-            <StackPanel Spacing="4">
-                <TextBlock Text="PERSONALIZATION" Style="{StaticResource SectionEyebrowStyle}" />
-                <TextBlock Text="Appearance" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="Configure how Windows Customizer looks and define global folder material defaults." Style="{StaticResource PageSubtitleStyle}" />
+            <!-- Title matching macOS Tahoe "Appearance" -->
+            <TextBlock Text="Appearance" Style="{StaticResource PageTitleStyle}" />
+
+            <!-- SECTION: THEME & DEFAULT FOLDER COLOR (mirrors macOS screenshot layout!) -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Theme" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                    <StackPanel>
+                        <!-- Row: App Light / Dark / System -->
+                        <Grid Padding="20,14" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Appearance Mode" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <ComboBox x:Name="ThemeCombo" Grid.Column="1" Width="170" SelectionChanged="OnThemeChanged">
+                                <ComboBoxItem Content="Automatic (System)" Tag="System" />
+                                <ComboBoxItem Content="Light" Tag="Light" />
+                                <ComboBoxItem Content="Dark" Tag="Dark" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <!-- Row: Window Backdrop -->
+                        <Grid Padding="20,14" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Window Material" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <ComboBox x:Name="BackdropCombo" Grid.Column="1" Width="170" SelectionChanged="OnBackdropChanged">
+                                <ComboBoxItem Content="Mica" Tag="Mica" />
+                                <ComboBoxItem Content="Mica Alt" Tag="MicaAlt" />
+                                <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
             </StackPanel>
 
-            <!-- App Visual Preferences -->
-            <Border Style="{StaticResource SurfaceCardStyle}">
-                <StackPanel Spacing="18">
-                    <TextBlock Text="APPLICATION INTERFACE" Style="{StaticResource SectionEyebrowStyle}" />
+            <!-- SECTION: DEFAULT ICON & FOLDER STYLE (macOS Tahoe "Icon & widget style" card!) -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Icon &amp; Folder Style" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
-                    <Grid>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Color Theme" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Match Windows light/dark mode or override it for this app." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                    <StackPanel>
+                        <!-- Row: Live Material Tiles -->
+                        <StackPanel Padding="20,16" Spacing="12">
+                            <TextBlock Text="Default style for new folders and System &amp; Apps" FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <GridView
+                                x:Name="DefaultStyleGrid"
+                                SelectionMode="Single"
+                                IsItemClickEnabled="False">
+                                <GridView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsWrapGrid Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </GridView.ItemsPanel>
+                            </GridView>
                         </StackPanel>
-                        <ComboBox x:Name="ThemeCombo" Width="170" HorizontalAlignment="Right" SelectionChanged="OnThemeChanged">
-                            <ComboBoxItem Content="Follow System" Tag="System" />
-                            <ComboBoxItem Content="Light" Tag="Light" />
-                            <ComboBoxItem Content="Dark" Tag="Dark" />
-                        </ComboBox>
-                    </Grid>
 
-                    <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                    <Grid>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Window Material" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Subtle translucent backdrop behind the application chrome." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <ComboBox x:Name="BackdropCombo" Width="170" HorizontalAlignment="Right" SelectionChanged="OnBackdropChanged">
-                            <ComboBoxItem Content="Mica" Tag="Mica" />
-                            <ComboBoxItem Content="Mica Alt" Tag="MicaAlt" />
-                            <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
-                        </ComboBox>
-                    </Grid>
-                </StackPanel>
-            </Border>
+                        <!-- Row: Folder Color circles (exact macOS Tahoe look!) -->
+                        <Grid Padding="20,14" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Folder Color" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            <StackPanel x:Name="DefaultColorRow" Grid.Column="1" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" />
+                        </Grid>
 
-            <!-- Global Folder Defaults -->
-            <Border Style="{StaticResource SurfaceCardStyle}">
-                <StackPanel Spacing="18">
-                    <TextBlock Text="GLOBAL FOLDER DEFAULTS" Style="{StaticResource SectionEyebrowStyle}" />
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                    <Grid>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Sync with Windows Accent Color" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Automatically regenerate synced folder icons whenever Windows accent changes." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="GlobalSyncToggle" HorizontalAlignment="Right" OnContent="On" OffContent="Off" Toggled="OnGlobalSyncToggled" />
-                    </Grid>
-
-                    <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
-
-                    <Grid>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Default Folder Material" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Material applied to newly added folders unless overridden individually." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <ComboBox x:Name="DefaultMaterialCombo" Width="190" HorizontalAlignment="Right" SelectionChanged="OnDefaultMaterialChanged">
-                            <ComboBoxItem Content="Standard" Tag="Standard" />
-                            <ComboBoxItem Content="Matte" Tag="Matte" />
-                            <ComboBoxItem Content="Glossy" Tag="Glossy" />
-                            <ComboBoxItem Content="Metallic" Tag="Metallic" />
-                            <ComboBoxItem Content="Frosted Glass" Tag="FrostedGlass" />
-                            <ComboBoxItem Content="Liquid Glass" Tag="LiquidGlass" />
-                            <ComboBoxItem Content="Clear Glass" Tag="ClearGlass" />
-                        </ComboBox>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- Desktop & Explorer Icon Label Font & Shadow -->
-            <Border Style="{StaticResource SurfaceCardStyle}">
-                <StackPanel Spacing="16">
-                    <TextBlock Text="ICON LABEL FONT &amp; SHADOW" Style="{StaticResource SectionEyebrowStyle}" />
-
-                    <!-- Clean Live Preview of Desktop Label -->
-                    <Border
-                        CornerRadius="12"
-                        Padding="18,14"
-                        Background="#1E2330"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="36" Foreground="#60A5FA" HorizontalAlignment="Center" />
-                            <TextBlock
-                                x:Name="LabelPreviewText"
-                                Text="My Documents"
-                                Foreground="White"
-                                FontSize="12"
-                                HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-
-                    <Grid ColumnSpacing="14">
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Font Family" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Pick a clean font (e.g. Segoe UI Variable Text, Arial, Cascadia Code)." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ComboBox x:Name="LabelFontCombo" Width="220" HorizontalAlignment="Right" SelectionChanged="OnLabelPreviewChanged" />
-                    </Grid>
-
-                    <Grid ColumnSpacing="14">
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Font Size" FontSize="14" FontWeight="Medium" />
-                            <TextBlock x:Name="LabelSizeValueText" Text="9 pt" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <Slider x:Name="LabelSizeSlider" Width="180" Minimum="8" Maximum="14" StepFrequency="1" HorizontalAlignment="Right" ValueChanged="OnLabelPreviewChanged" />
-                    </Grid>
-
-                    <Grid>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Icon Label Drop Shadow" FontSize="14" FontWeight="Medium" />
-                            <TextBlock Text="Controls subtle text shadow behind Desktop folder names." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <ToggleSwitch x:Name="LabelShadowToggle" HorizontalAlignment="Right" OnContent="On" OffContent="Off" Toggled="OnLabelShadowToggled" />
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Apply Label Style" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="14,7" Click="OnApplyLabelStyleClicked" />
-                        <Button Content="Restore Default Font" CornerRadius="8" Padding="14,7" Click="OnRestoreLabelStyleClicked" />
+                        <!-- Row: Sync with Windows Accent Color -->
+                        <Grid Padding="20,14" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Sync Folder Color with Windows Accent" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="SystemAccentCaption" Text="Automatic updates when system accent changes." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="GlobalSyncToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnGlobalSyncToggled" />
+                        </Grid>
                     </StackPanel>
+                </Border>
 
-                    <TextBlock
-                        Text="Note: Windows applies IconFont (LOGFONTW) fully after signing out and back in. Some modern Windows 11 XAML surfaces keep their built-in font."
-                        FontSize="11.5"
-                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-
-            <!-- Future Expansion Modules -->
-            <Border Style="{StaticResource SurfaceCardStyle}" Opacity="0.88">
-                <StackPanel Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="UPCOMING MODULES" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="999" Padding="8,2" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                            <TextBlock Text="Coming Soon" FontSize="10.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </Border>
-                    </StackPanel>
-                    <TextBlock
-                        Text="System icons (Recycle Bin, This PC, Network), application shortcut icons, desktop layout tweaks, and Explorer surface effects will plug into this same modular engine in future milestones."
-                        FontSize="13"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+                <TextBlock
+                    Text="Changing defaults here does NOT silently overwrite folders you customized individually. Open Folders or System &amp; Apps to apply changes where you want."
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    TextWrapping="Wrap"
+                    Margin="4,0,0,0" />
+            </StackPanel>
 
         </StackPanel>
     </ScrollViewer>
