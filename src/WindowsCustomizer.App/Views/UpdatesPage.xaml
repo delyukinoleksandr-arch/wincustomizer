@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.3" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.4" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.3 — True Per-Pixel Alpha Liquid Glass Spotlight (Zero DWM Box)&#x0a;• Rebuilt Spotlight on native Win32 WS_EX_LAYERED + UpdateLayeredWindow + GDI+ vector engine — completely eliminates the Windows 11 DWM grey rectangle &amp; jagged clipping&#x0a;• Captures real desktop wallpaper behind Spotlight via BitBlt and applies real Gaussian blur, SDF edge lens refraction, Fresnel specular rims &amp; feathered floating shadows&#x0a;• Idle state renders 5 genuinely separate floating glass islands (pill + 4 circular Tahoe icons) with 100% open transparent gaps&#x0a;• Full Unicode typing (Ukrainian + English), Ctrl+V paste, hover states, Light/Dark adaptive glass matching real wallpaper brightness &amp; even lower RAM"
+                        Text="v0.7.4 — Compact Spotlight &amp; Silky 60fps Animations&#x0a;• Gently refined Spotlight size (~12% more compact: 596×48 glass pill + 4× 48×48 floating circles)&#x0a;• Smooth 60fps open/close animations with ease-out fade &amp; vertical glide (cached DIB frame for ultra-low CPU)&#x0a;• Fluid height morphing when expanding, collapsing, or filtering results&#x0a;• Smooth circle hover glow, results content cross-fade &amp; gliding selection pill highlight across rows&#x0a;• Animation timer automatically sleeps once settled (0% idle CPU)"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"
