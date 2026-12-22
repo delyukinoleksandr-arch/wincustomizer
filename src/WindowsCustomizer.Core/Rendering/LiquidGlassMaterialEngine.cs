@@ -103,7 +103,8 @@ public static class LiquidGlassMaterialEngine
             {
                 int idx = row + x;
                 float bCov = assets.BackPlateMask[idx];
-                if (bCov <= 1e-4f) continue;
+                float sCovCheck = p.ShowInnerSheet ? assets.InnerSheetMask[idx] : 0f;
+                if (bCov <= 1e-4f && sCovCheck <= 1e-4f) continue;
 
                 float dBack = assets.BackSdf.Distance[idx];
                 float nx = assets.BackSdf.NormalX[idx];
@@ -117,12 +118,9 @@ public static class LiquidGlassMaterialEngine
                 float razorEdge = ColorMath.SmoothStep(-0.3f, 1.4f, dBack) * (1f - ColorMath.SmoothStep(2.2f, 5.2f, dBack));
                 float topDot = ColorMath.Clamp01(nx * keyLx + ny * keyLy);
 
-                // Dark thickness edge + bright overhead tab catchlight
                 backCol = ColorMath.DarkenVcm(backCol, edgeBand * 0.16f);
                 backCol = ColorMath.LightenVcm(backCol, razorEdge * MathF.Pow(topDot, 1.3f) * specular * 0.72f);
 
-                // REAL alpha transparency on the back plate:
-                // Center stays genuinely translucent so backgrounds show through; rim holds sculpted glass form!
                 float backCenterA = opacityCtrl * (isClear ? 0.56f : (isFrosted ? 0.92f : 0.78f));
                 float backRimBoost = edgeBand * (isClear ? 0.34f : 0.38f) + razorEdge * (0.28f + 0.32f * topDot) * specular;
                 float backAlpha = bCov * ColorMath.Clamp01(backCenterA + backRimBoost);
@@ -130,57 +128,29 @@ public static class LiquidGlassMaterialEngine
                 RgbF composed = backCol;
                 float outAlpha = backAlpha;
 
-                // Delicate dual translucent Liquid Glass sheets peeking clearly above the seam & visible through glass!
-                if (p.ShowInnerSheet)
+                // Clean single bright-white macOS-style paper sheet tucked straight inside the folder!
+                // Gently translucent in glass modes so the wallpaper shows softly through while remaining unmistakably white.
+                if (p.ShowInnerSheet && sCovCheck > 1e-4f)
                 {
-                    float sBack = assets.InnerSheetBackMask[idx];
-                    if (sBack > 1e-4f)
+                    // Gentle crisp paper vertical roll-off (pure white at top edge -> soft cool-white deeper inside)
+                    float sheetGrad = ColorMath.Clamp01((y - 98f) / 270f);
+                    RgbF paperCol = ColorMath.Lerp(new RgbF(1.0f, 1.0f, 1.0f), new RgbF(0.91f, 0.94f, 0.98f), sheetGrad);
+
+                    float sAlpha = sCovCheck * (isClear ? 0.44f : (isFrosted ? 0.70f : 0.58f));
+                    float nextA = sAlpha + outAlpha * (1f - sAlpha);
+                    if (nextA > 1e-4f)
                     {
-                        float sheetGrad = ColorMath.Clamp01((y - 80f) / 260f);
-                        RgbF bSheetCol = ColorMath.Lerp(new RgbF(0.95f, 0.97f, 1.0f), sheetBase, sheetGrad * 0.65f);
-                        float sAlpha = sBack * Math.Clamp(opacityCtrl * 0.45f + 0.24f, 0.26f, 0.48f);
-                        float nextA = sAlpha + outAlpha * (1f - sAlpha);
-                        if (nextA > 1e-4f)
-                        {
-                            composed = (bSheetCol * sAlpha + composed * outAlpha * (1f - sAlpha)) * (1f / nextA);
-                            outAlpha = nextA;
-                        }
+                        composed = (paperCol * sAlpha + composed * outAlpha * (1f - sAlpha)) * (1f / nextA);
+                        outAlpha = nextA;
                     }
 
-                    float sCov = assets.InnerSheetMask[idx];
-                    if (sCov > 1e-4f)
-                    {
-                        float sheetGrad = ColorMath.Clamp01((y - 76f) / 270f);
-                        RgbF sheetCol = ColorMath.Lerp(new RgbF(1.0f, 1.0f, 1.0f), sheetBase, sheetGrad * 0.55f);
-
-                        // Subtle translucent document header lines suggesting real files inside
-                        float lineAlpha = 0f;
-                        if (x >= 200 && x <= 390)
-                        {
-                            if (y >= 146 && y <= 152) lineAlpha = 0.28f * ColorMath.SmoothStep(390f, 345f, x);
-                            else if (x <= 332 && y >= 166 && y <= 171) lineAlpha = 0.20f;
-                            else if (x <= 362 && y >= 184 && y <= 189) lineAlpha = 0.16f;
-                        }
-                        if (lineAlpha > 0f)
-                        {
-                            sheetCol = ColorMath.Lerp(sheetCol, backDeep, lineAlpha);
-                        }
-
-                        float sAlpha = sCov * Math.Clamp(opacityCtrl * 0.50f + 0.28f, 0.30f, 0.54f);
-                        float nextA = sAlpha + outAlpha * (1f - sAlpha);
-                        if (nextA > 1e-4f)
-                        {
-                            composed = (sheetCol * sAlpha + composed * outAlpha * (1f - sAlpha)) * (1f / nextA);
-                            outAlpha = nextA;
-                        }
-                    }
-
+                    // Crisp luminous paper edge highlight
                     float sheetEdge = assets.InnerSheetEdgeMask[idx];
                     if (sheetEdge > 0.02f)
                     {
-                        float edgeA = sheetEdge * 0.58f * MathF.Max(specular, 0.5f);
+                        float edgeA = sheetEdge * 0.45f;
                         composed = ColorMath.Screen(composed, new RgbF(1f, 1f, 1f), edgeA * 0.85f);
-                        outAlpha = ColorMath.Clamp01(outAlpha + edgeA * 0.40f);
+                        outAlpha = ColorMath.Clamp01(outAlpha + edgeA * 0.25f);
                     }
                 }
 

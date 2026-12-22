@@ -179,11 +179,11 @@ public sealed class SystemFolderAssetProvider
             FrontBevelMask[i] = MathF.Max(band * upFactor * 0.85f, origBevel * 0.65f) * FrontFlapMask[i];
         }
 
-        // Build two delicately layered translucent sheets tucked inside the folder.
-        // Sized & positioned so they cleanly peek ABOVE the front flap notch (y≈114..148)
-        // on EVERY material (opaque & glass) while staying strictly inside the back plate!
-        InnerSheetBackMask = BuildTiltedSheetMask(RenderSize, BackPlateMask, BackSdf, cx: 204f, cy: 224f, hw: 122f, hh: 136f, angleRad: -0.065f, radius: 18f);
-        InnerSheetMask = BuildTiltedSheetMask(RenderSize, BackPlateMask, BackSdf, cx: 302f, cy: 212f, hw: 130f, hh: 140f, angleRad: 0.042f, radius: 18f);
+        // Clean single macOS-inspired white paper sheet tucked straight inside the folder!
+        // Peeks smoothly above the front flap seam (x=66..446, y=96..376) with generous side margins.
+        // Zero awkward tilt or clipped triangular corners!
+        InnerSheetBackMask = BuildSingleSheetMask(RenderSize, x0: 84f, x1: 428f, y0: 86f, y1: 356f, radius: 14f);
+        InnerSheetMask = BuildSingleSheetMask(RenderSize, x0: 66f, x1: 446f, y0: 98f, y1: 376f, radius: 16f);
         InnerSheetEdgeMask = BuildSheetEdgeMask(RenderSize, InnerSheetMask, InnerSheetBackMask);
 
         // Precompute static inter-layer shadow blur once (saves ~35M ops per Glass render!)
@@ -194,36 +194,22 @@ public sealed class SystemFolderAssetProvider
         Bounds = (minX, minY, maxX, maxY);
     }
 
-    private static float[] BuildTiltedSheetMask(
+    private static float[] BuildSingleSheetMask(
         int size,
-        float[] backMask,
-        SignedDistanceField backSdf,
-        float cx,
-        float cy,
-        float hw,
-        float hh,
-        float angleRad,
+        float x0,
+        float x1,
+        float y0,
+        float y1,
         float radius)
     {
-        float cos = MathF.Cos(-angleRad);
-        float sin = MathF.Sin(-angleRad);
         float[] sheet = new float[size * size];
-
         Parallel.For(0, size, y =>
         {
             int row = y * size;
             for (int x = 0; x < size; x++)
             {
-                float dx = x - cx;
-                float dy = y - cy;
-                float lx = dx * cos - dy * sin;
-                float ly = dx * sin + dy * cos;
-
-                float d = RoundedRectSdf(lx, ly, -hw, -hh, hw, hh, radius);
-                float cov = ColorMath.Clamp01(-d / 1.4f + 0.5f);
-                // Clip cleanly inside the back plate so nothing ever pokes outside the tab/bottom rim
-                float insideBack = ColorMath.Clamp01((backSdf.Distance[row + x] - 10f) / 1.6f + 0.5f);
-                sheet[row + x] = cov * insideBack * backMask[row + x];
+                float d = RoundedRectSdf(x, y, x0, y0, x1, y1, radius);
+                sheet[row + x] = ColorMath.Clamp01(-d / 1.3f + 0.5f);
             }
         });
         return sheet;
@@ -238,10 +224,8 @@ public sealed class SystemFolderAssetProvider
             for (int x = 1; x < size - 1; x++)
             {
                 int i = row + x;
-                float cf = frontSheet[i];
                 float gf = MathF.Abs(frontSheet[i + 1] - frontSheet[i - 1]) + MathF.Abs(frontSheet[i + size] - frontSheet[i - size]);
-                float gb = MathF.Abs(backSheet[i + 1] - backSheet[i - 1]) + MathF.Abs(backSheet[i + size] - backSheet[i - size]);
-                edge[i] = ColorMath.Clamp01(gf * 0.85f + gb * (1f - cf) * 0.65f);
+                edge[i] = ColorMath.Clamp01(gf * 0.90f);
             }
         });
         return edge;

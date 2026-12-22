@@ -125,7 +125,8 @@ public sealed class FolderIconRenderer
             {
                 int idx = row + x;
                 float bCov = _assets.BackPlateMask[idx];
-                if (bCov <= 1e-4f) continue;
+                float sCov = p.ShowInnerSheet ? _assets.InnerSheetMask[idx] : 0f;
+                if (bCov <= 1e-4f && sCov <= 1e-4f) continue;
 
                 float fCov = _assets.FrontFlapMask[idx];
                 float tX = ColorMath.Clamp01((x - minX) / spanX);
@@ -140,27 +141,21 @@ public sealed class FolderIconRenderer
                     backCol = backCol * (1f + band);
                 }
 
-                // Peeking miniature document pages between back plate and front flap (for ALL opaque styles!)
-                if (p.ShowInnerSheet)
+                float underAlpha = bCov;
+                // Clean crisp solid white paper sheet peeking neatly above the front flap seam!
+                if (sCov > 1e-4f)
                 {
-                    float sBack = _assets.InnerSheetBackMask[idx];
-                    if (sBack > 1e-4f)
+                    float sheetGrad = ColorMath.Clamp01((y - 98f) / 140f);
+                    RgbF paperWhite = ColorMath.Lerp(new RgbF(1.0f, 1.0f, 1.0f), new RgbF(0.92f, 0.93f, 0.96f), sheetGrad);
+                    // Tiny subtle shadow rim at very edge of paper so it reads cleanly against white Explorer windows too!
+                    float edgeShade = _assets.InnerSheetEdgeMask[idx] * 0.16f;
+                    paperWhite = paperWhite * (1f - edgeShade);
+
+                    float nextA = sCov + underAlpha * (1f - sCov);
+                    if (nextA > 1e-4f)
                     {
-                        RgbF pageBack = ColorMath.Lerp(new RgbF(0.92f, 0.94f, 0.97f), frontBase, 0.14f);
-                        backCol = ColorMath.Lerp(backCol, pageBack, sBack * 0.92f);
-                    }
-                    float sFront = _assets.InnerSheetMask[idx];
-                    if (sFront > 1e-4f)
-                    {
-                        RgbF pageFront = ColorMath.Lerp(new RgbF(0.99f, 0.99f, 1.0f), frontBase, 0.06f);
-                        if (x >= 205 && x <= 382 && y >= 158 && y <= 163)
-                            pageFront = ColorMath.Lerp(pageFront, backBase, 0.25f * ColorMath.SmoothStep(382f, 340f, x));
-                        backCol = ColorMath.Lerp(backCol, pageFront, sFront * 0.96f);
-                    }
-                    float sEdge = _assets.InnerSheetEdgeMask[idx];
-                    if (sEdge > 0.04f)
-                    {
-                        backCol = ColorMath.DarkenVcm(backCol, sEdge * 0.14f);
+                        backCol = (paperWhite * sCov + backCol * underAlpha * (1f - sCov)) * (1f / nextA);
+                        underAlpha = nextA;
                     }
                 }
 
@@ -228,12 +223,13 @@ public sealed class FolderIconRenderer
                 }
 
                 RgbF finalCol = ColorMath.Clamp(ColorMath.Lerp(backCol, frontCol, fCov));
+                float finalAlpha = MathF.Max(underAlpha, fCov);
                 var (r, g, b) = ColorMath.ToBytes(finalCol);
                 int pi = idx * 4;
                 output[pi] = b;
                 output[pi + 1] = g;
                 output[pi + 2] = r;
-                output[pi + 3] = (byte)Math.Clamp((int)MathF.Round(bCov * 255f), 0, 255);
+                output[pi + 3] = (byte)Math.Clamp((int)MathF.Round(finalAlpha * 255f), 0, 255);
             }
         });
 

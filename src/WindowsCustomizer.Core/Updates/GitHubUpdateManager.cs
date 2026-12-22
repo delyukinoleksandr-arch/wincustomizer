@@ -11,7 +11,7 @@ namespace WindowsCustomizer.Core.Updates;
 /// </summary>
 public sealed class GitHubUpdateManager
 {
-    public const string CurrentAppVersion = "0.1.1";
+    public const string CurrentAppVersion = "0.1.2";
     public const string DefaultRepository = "delyukinoleksandr-arch/wincustomizer";
 
     private readonly HttpClient _http;

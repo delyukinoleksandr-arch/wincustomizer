@@ -23,7 +23,7 @@
 
                     <StackPanel Spacing="6">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.1.1" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.1.2" FontSize="20" FontWeight="SemiBold" />
                             <Border
                                 x:Name="StatusPill"
                                 Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -77,7 +77,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.1.1 — Icon Quality &amp; Auto-Releases&#x0a;• Fixed recursive Word (.docx) icon lookup (always reads original from HKLM)&#x0a;• Redesigned Recycle Bin (Empty/Full), This PC, Network, Word &amp; ZIP Liquid Glass rendering for razor-sharp contrast&#x0a;• Matching 1:1 ZIP folder design with crisp metallic zipper overlay&#x0a;• Enabled automatic GitHub Releases publishing via GitHub Actions&#x0a;• Cleaner Updates interface with background version check&#x0a;&#x0a;v0.1.0 — First Milestone&#x0a;• Authentic Windows 11 folder geometry, independent Color &amp; Material customization&#x0a;• True-transparency Liquid Glass engine &amp; folder contents toggle&#x0a;• Real desktop.ini / SHGetSetFolderCustomSettings integration with backup &amp; restore&#x0a;• Minimalist Liquid Glass app icon &amp; responsive layout"
+                        Text="v0.1.2 — Clean macOS-Style Filled Folders&#x0a;• Redesigned &quot;Show files inside folder&quot; with a single crisp straight white paper sheet&#x0a;• Opaque styles display a sharp solid white sheet peeking smoothly above the folder seam&#x0a;• Liquid Glass &amp; Clear Glass styles render a softly translucent bright white sheet so backgrounds stay visible&#x0a;&#x0a;v0.1.1 — Icon Quality &amp; Auto-Releases&#x0a;• Fixed recursive Word (.docx) icon lookup (always reads original from HKLM)&#x0a;• Redesigned Recycle Bin (Empty/Full), This PC, Network, Word &amp; ZIP Liquid Glass rendering for razor-sharp contrast&#x0a;• Matching 1:1 ZIP folder design with crisp metallic zipper overlay&#x0a;• Enabled automatic GitHub Releases publishing via GitHub Actions&#x0a;• Cleaner Updates interface with background version check"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"
