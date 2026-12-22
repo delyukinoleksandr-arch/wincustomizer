@@ -1,0 +1,33 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.10.35027.167
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WindowsCustomizer.Core", "src\WindowsCustomizer.Core\WindowsCustomizer.Core.csproj", "{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A101}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WindowsCustomizer.App", "src\WindowsCustomizer.App\WindowsCustomizer.App.csproj", "{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A102}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "WindowsCustomizer.Tests", "tests\WindowsCustomizer.Tests\WindowsCustomizer.Tests.csproj", "{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A103}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A101}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A101}.Debug|x64.Build.0 = Debug|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A101}.Release|x64.ActiveCfg = Release|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A101}.Release|x64.Build.0 = Release|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A102}.Debug|x64.ActiveCfg = Debug|x64
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A102}.Debug|x64.Build.0 = Debug|x64
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A102}.Release|x64.ActiveCfg = Release|x64
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A102}.Release|x64.Build.0 = Release|x64
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A103}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A103}.Debug|x64.Build.0 = Debug|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A103}.Release|x64.ActiveCfg = Release|Any CPU
+		{B4E4A1B0-6D3D-4F2C-9F3F-6B7B58C0A103}.Release|x64.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,167 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Windows.Graphics;
+using WindowsCustomizer.App.Views;
+using WindowsCustomizer.Core.Models;
+using WinRT.Interop;
+
+namespace WindowsCustomizer.App;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly AppServices _services;
+    private readonly AppWindow _appWindow;
+    private readonly IntPtr _hwnd;
+    private DispatcherTimer? _bannerTimer;
+
+    public MainWindow(AppServices services)
+    {
+        _services = services;
+        InitializeComponent();
+
+        _hwnd = WindowNative.GetWindowHandle(this);
+        var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
+        _appWindow = AppWindow.GetFromWindowId(windowId);
+
+        _appWindow.Resize(new SizeInt32(1240, 820));
+        Title = "Windows Customizer";
+
+        try
+        {
+            string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+            if (File.Exists(icoPath)) _appWindow.SetIcon(icoPath);
+        }
+        catch { }
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(AppTitleBar);
+            _appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
+
+        _services.StatusNotification += OnStatusNotification;
+
+        // Default to Home page
+        NavView.SelectedItem = NavView.MenuItems[0];
+        NavigateTo("home");
+    }
+
+    public void NavigateTo(string tag)
+    {
+        Type? pageType = tag switch
+        {
+            "home" => typeof(HomePage),
+            "icons" => typeof(IconsPage),
+            "appearance" => typeof(AppearancePage),
+            "themes" => typeof(ThemesPage),
+            "updates" => typeof(UpdatesPage),
+            "settings" => typeof(SettingsPage),
+            _ => typeof(HomePage)
+        };
+
+        // Ensure sidebar selection stays in sync when navigated programmatically
+        foreach (var item in NavView.MenuItems.Concat(NavView.FooterMenuItems).OfType<NavigationViewItem>())
+        {
+            if (item.Tag as string == tag && !ReferenceEquals(NavView.SelectedItem, item))
+            {
+                NavView.SelectedItem = item;
+                break;
+            }
+        }
+
+        if (pageType is not null && ContentFrame.CurrentSourcePageType != pageType)
+        {
+            ContentFrame.Navigate(pageType, null, new EntranceNavigationTransitionInfo());
+        }
+    }
+
+    public void ApplyThemePreference(AppThemePreference theme)
+    {
+        RootGrid.RequestedTheme = theme switch
+        {
+            AppThemePreference.Light => ElementTheme.Light,
+            AppThemePreference.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+    }
+
+    public void ApplyBackdropPreference(AppBackdropPreference backdrop)
+    {
+        try
+        {
+            SystemBackdrop = backdrop switch
+            {
+                AppBackdropPreference.MicaAlt => new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.BaseAlt },
+                AppBackdropPreference.Acrylic => new DesktopAcrylicBackdrop(),
+                _ => new MicaBackdrop { Kind = Microsoft.UI.Composition.SystemBackdrops.MicaKind.Base }
+            };
+        }
+        catch { }
+    }
+
+    public void ShowBanner(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            StatusBanner.Message = message;
+            StatusBanner.Severity = severity;
+            StatusBanner.IsOpen = true;
+
+            _bannerTimer?.Stop();
+            _bannerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
+            _bannerTimer.Tick += (_, _) =>
+            {
+                StatusBanner.IsOpen = false;
+                _bannerTimer?.Stop();
+            };
+            _bannerTimer.Start();
+        });
+    }
+
+    public void HideToTray()
+    {
+        ShowWindow(_hwnd, SW_HIDE);
+    }
+
+    public void ShowFromTray()
+    {
+        ShowWindow(_hwnd, SW_SHOW);
+        ShowWindow(_hwnd, SW_RESTORE);
+        SetForegroundWindow(_hwnd);
+        Activate();
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
+        {
+            NavigateTo(tag);
+        }
+    }
+
+    private void OnStatusNotification(object? sender, string message)
+    {
+        var severity = message.Contains("error", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("fail", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("denied", StringComparison.OrdinalIgnoreCase)
+            ? InfoBarSeverity.Error
+            : InfoBarSeverity.Success;
+        ShowBanner(message, severity);
+    }
+
+    private const int SW_HIDE = 0;
+    private const int SW_SHOW = 5;
+    private const int SW_RESTORE = 9;
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+}

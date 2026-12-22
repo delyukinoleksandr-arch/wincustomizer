@@ -1,0 +1,469 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.IconsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer x:Name="IconsScroll" Padding="24,18,24,32" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="1160" HorizontalAlignment="Stretch">
+
+            <!-- Responsive Header -->
+            <Grid x:Name="HeaderGrid" ColumnSpacing="14" RowSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="HeaderBtnCol" Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="FOLDER &amp; ICON PERSONALIZATION" Style="{StaticResource SectionEyebrowStyle}" />
+                    <TextBlock Text="Icons" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock
+                        Text="Color and Material are independent — customize original Windows 11 folders, ZIP files, Recycle Bin, and apps."
+                        Style="{StaticResource PageSubtitleStyle}" />
+                </StackPanel>
+
+                <StackPanel
+                    x:Name="HeaderActionsPanel"
+                    Grid.Column="1"
+                    Grid.Row="0"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+                    <Button
+                        Content="Add Folder…"
+                        Style="{StaticResource AccentButtonStyle}"
+                        CornerRadius="8"
+                        Padding="14,7"
+                        Click="OnAddAndApplyFolderClicked" />
+                    <Button
+                        Content="Restore All"
+                        CornerRadius="8"
+                        Padding="12,7"
+                        Click="OnRestoreAllClicked" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Responsive Studio Grid: stacks vertically on narrow windows so nothing clips! -->
+            <Grid x:Name="StudioGrid" ColumnSpacing="18" RowSpacing="18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="InspectorCol" Width="340" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- LEFT / TOP: Live Preview + Material Grid -->
+                <StackPanel x:Name="PreviewColumnPanel" Grid.Column="0" Grid.Row="0" Spacing="16">
+
+                    <!-- Live Preview Card -->
+                    <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                        <StackPanel Spacing="14">
+                            <Grid RowSpacing="8" ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="LIVE PREVIEW" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+                                    <ToggleButton x:Name="BgLightBtn" Content="Light" IsChecked="False" Padding="9,4" FontSize="11.5" CornerRadius="6" Click="OnBackdropModeChanged" />
+                                    <ToggleButton x:Name="BgDarkBtn" Content="Dark" IsChecked="True" Padding="9,4" FontSize="11.5" CornerRadius="6" Click="OnBackdropModeChanged" />
+                                    <ToggleButton x:Name="BgGradientBtn" Content="Wallpaper" IsChecked="False" Padding="9,4" FontSize="11.5" CornerRadius="6" Click="OnBackdropModeChanged" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Preview Stage comparing Original vs Custom/Material -->
+                            <Border
+                                x:Name="PreviewStage"
+                                CornerRadius="14"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                MinHeight="210"
+                                Padding="16">
+                                <Border.Background>
+                                    <SolidColorBrush Color="#171921" />
+                                </Border.Background>
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                        <Image x:Name="PreviewOriginalImg" MaxWidth="128" MaxHeight="128" Stretch="Uniform" />
+                                        <TextBlock x:Name="PreviewOriginalLabel" Text="Original Win11" FontSize="11" HorizontalAlignment="Center" TextAlignment="Center" Foreground="#B8BEC9" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <Rectangle Grid.Column="1" Width="1" Fill="#30FFFFFF" Margin="0,12" />
+
+                                    <StackPanel Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                                        <Image x:Name="PreviewCustomImg" MaxWidth="136" MaxHeight="136" Stretch="Uniform" />
+                                        <TextBlock x:Name="PreviewCustomLabel" Text="Liquid Glass · #0078D4" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" Foreground="#F0F3F8" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Compact read-only Explorer size preview -->
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Explorer preview (auto-generated ICO sizes)" FontSize="10.5" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                    <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center">
+                                            <Image x:Name="Size64Img" Width="48" Height="48" />
+                                            <TextBlock Text="64" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                            <Image x:Name="Size48Img" Width="40" Height="40" />
+                                            <TextBlock Text="48" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                            <Image x:Name="Size32Img" Width="32" Height="32" />
+                                            <TextBlock Text="32" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                            <Image x:Name="Size24Img" Width="24" Height="24" />
+                                            <TextBlock Text="24" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                                            <Image x:Name="Size16Img" Width="16" Height="16" />
+                                            <TextBlock Text="16" FontSize="10" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </StackPanel>
+
+                            <TextBlock
+                                Text="Explorer uses static multi-resolution ICOs (256–16 px). Liquid Glass provides genuine alpha translucency, matching ZIP zipper style, internal refraction, and crisp specular rims."
+                                FontSize="11.5"
+                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Material Selector Grid (auto-wraps cleanly at any window width!) -->
+                    <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="MATERIAL" Style="{StaticResource SectionEyebrowStyle}" />
+                                <TextBlock x:Name="SelectedMaterialDesc" Text="Refractive SDF glass, Fresnel &amp; VCM rim" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <GridView
+                                x:Name="MaterialGrid"
+                                SelectionMode="Single"
+                                IsItemClickEnabled="False">
+                                <GridView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsWrapGrid Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </GridView.ItemsPanel>
+                            </GridView>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- RIGHT / BOTTOM: Color & Material Optics Inspector -->
+                <StackPanel x:Name="InspectorPanel" Grid.Column="1" Grid.Row="0" Spacing="16">
+
+                    <!-- Color Card -->
+                    <Border Style="{StaticResource SurfaceCardStyle}" Padding="20">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="COLOR" Style="{StaticResource SectionEyebrowStyle}" />
+
+                            <!-- Sync with Windows Accent Color -->
+                            <Grid>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Sync with Windows Accent" FontSize="13.5" FontWeight="Medium" />
+                                    <TextBlock x:Name="AccentSubLabel" Text="System accent: #0078D4" FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <ToggleSwitch
+                                    x:Name="SyncAccentToggle"
+                                    HorizontalAlignment="Right"
+                                    OnContent=""
+                                    OffContent=""
+                                    MinWidth="0" />
+                            </Grid>
+
+                            <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                            <!-- Preset Swatches -->
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Presets" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <StackPanel x:Name="SwatchesRow1" Orientation="Horizontal" Spacing="8" />
+                                <StackPanel x:Name="SwatchesRow2" Orientation="Horizontal" Spacing="8" />
+                            </StackPanel>
+
+                            <!-- HEX + Current Swatch + Full ColorPicker Flyout -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border
+                                    x:Name="SelectedColorSwatch"
+                                    Width="36"
+                                    Height="36"
+                                    CornerRadius="9"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" />
+
+                                <TextBox
+                                    x:Name="HexInput"
+                                    Grid.Column="1"
+                                    Header=""
+                                    PlaceholderText="#0078D4"
+                                    MaxLength="7"
+                                    VerticalAlignment="Center" />
+
+                                <Button Grid.Column="2" Content="Pick" CornerRadius="8" Padding="12,7" VerticalAlignment="Center">
+                                    <Button.Flyout>
+                                        <Flyout Placement="BottomEdgeAlignedRight">
+                                            <ColorPicker
+                                                x:Name="NativeColorPicker"
+                                                ColorSpectrumShape="Ring"
+                                                IsAlphaEnabled="False"
+                                                IsColorChannelTextInputVisible="True"
+                                                IsHexInputVisible="True" />
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+
+                            <!-- RGB numeric controls -->
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <NumberBox x:Name="RgbRBox" Header="R" Minimum="0" Maximum="255" SpinButtonPlacementMode="Compact" />
+                                <NumberBox x:Name="RgbGBox" Grid.Column="1" Header="G" Minimum="0" Maximum="255" SpinButtonPlacementMode="Compact" />
+                                <NumberBox x:Name="RgbBBox" Grid.Column="2" Header="B" Minimum="0" Maximum="255" SpinButtonPlacementMode="Compact" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Liquid Glass Optics Card -->
+                    <Border x:Name="OpticsCard" Style="{StaticResource SurfaceCardStyle}" Padding="20">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <TextBlock Text="MATERIAL OPTICS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                <Button Content="Reset" FontSize="11.5" Padding="8,2" CornerRadius="6" HorizontalAlignment="Right" Click="OnResetOpticsClicked" />
+                            </Grid>
+
+                            <StackPanel x:Name="GlassSlidersPanel" Spacing="10">
+                                <Grid>
+                                    <TextBlock Text="Translucency" FontSize="12.5" />
+                                    <TextBlock x:Name="TranslucencyVal" Text="62%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <Slider x:Name="TranslucencySlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
+
+                                <Grid>
+                                    <TextBlock Text="Edge Refraction" FontSize="12.5" />
+                                    <TextBlock x:Name="RefractionVal" Text="72%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <Slider x:Name="RefractionSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
+
+                                <Grid>
+                                    <TextBlock Text="Specular Highlights" FontSize="12.5" />
+                                    <TextBlock x:Name="SpecularVal" Text="88%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <Slider x:Name="SpecularSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
+
+                                <Grid>
+                                    <TextBlock Text="Frosted Blur" FontSize="12.5" />
+                                    <TextBlock x:Name="FrostVal" Text="24%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <Slider x:Name="FrostSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
+
+                                <Grid>
+                                    <TextBlock Text="Optical Dispersion" FontSize="12.5" />
+                                    <TextBlock x:Name="AberrationVal" Text="42%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <Slider x:Name="AberrationSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
+
+                                <ToggleSwitch
+                                    x:Name="InnerSheetToggle"
+                                    Header="Show files inside folder"
+                                    OnContent="Visible"
+                                    OffContent="Empty" />
+                            </StackPanel>
+
+                            <ToggleSwitch
+                                x:Name="InnerSheetGlobalToggle"
+                                Header="Show files inside folder"
+                                OnContent="Visible"
+                                OffContent="Empty"
+                                Visibility="Collapsed" />
+
+                            <TextBlock
+                                x:Name="OpticsHintText"
+                                Text="Select a Glass material to adjust refraction, frost, and optical dispersion."
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Simplified One-Click Apply Actions -->
+                    <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                        <StackPanel Spacing="10">
+                            <Button
+                                x:Name="ApplyEverythingBtn"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Content="Apply to Everything (Folders + System)"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="8"
+                                Padding="0,10"
+                                Click="OnApplyEverythingClicked" />
+                            <Button
+                                x:Name="ApplySelectedBtn"
+                                Content="Apply to Selected / Add Folder…"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="8"
+                                Padding="0,9"
+                                Click="OnApplyPrimaryClicked" />
+                            <Button
+                                x:Name="ApplyAllBtn"
+                                Content="Apply Only to My Folders"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="8"
+                                Padding="0,8"
+                                Click="OnApplyAllClicked" />
+                            <TextBlock
+                                x:Name="EditingTargetLabel"
+                                Text="Changes apply to Explorer only for folders you add — plus ZIP, Recycle Bin, Word, This PC &amp; Network."
+                                FontSize="11.5"
+                                HorizontalAlignment="Center"
+                                TextAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Category Switcher: Folders | System & Files | Apps (Beta) -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="18">
+                <StackPanel Spacing="16">
+
+                    <Grid ColumnSpacing="10" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="TabRefreshCol" Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <ToggleButton x:Name="TabFoldersBtn" Content="Folders" IsChecked="True" Padding="12,6" CornerRadius="8" Click="OnCategoryTabClicked" />
+                                <ToggleButton x:Name="TabSystemBtn" Content="System &amp; Files" IsChecked="False" Padding="12,6" CornerRadius="8" Click="OnCategoryTabClicked" />
+                                <ToggleButton x:Name="TabAppsBtn" Content="Apps (Beta)" IsChecked="False" Padding="12,6" CornerRadius="8" Click="OnCategoryTabClicked" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Button
+                            x:Name="RefreshExplorerBtn"
+                            Grid.Column="1"
+                            Grid.Row="0"
+                            Content="Refresh Explorer"
+                            HorizontalAlignment="Right"
+                            CornerRadius="8"
+                            Padding="12,6"
+                            Click="OnRefreshExplorerClicked" />
+                    </Grid>
+
+                    <!-- PANEL 1: CUSTOMIZED FOLDERS -->
+                    <StackPanel x:Name="FoldersSectionPanel" Spacing="14">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="CUSTOMIZED FOLDERS" Style="{StaticResource SectionEyebrowStyle}" />
+                                <TextBlock Text="Works on Desktop and inside Windows Explorer windows. Select a folder to edit independently or restore defaults." FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Add Folder…" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnAddAndApplyFolderClicked" />
+                                <Button Content="Global Mode" CornerRadius="8" Padding="12,6" Click="OnSwitchToGlobalClicked" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="EmptyFoldersPanel" Spacing="8" Padding="0,20" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="32" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="No customized folders yet" FontSize="14.5" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock Text="Click &quot;Add Folder…&quot; to apply your selected color and material to any folder in Windows Explorer." FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="FoldersListPanel" Spacing="8" />
+                    </StackPanel>
+
+                    <!-- PANEL 2: SYSTEM & FILE ICONS (ZIP, Recycle Bin, Word, This PC, Network) -->
+                    <StackPanel x:Name="SystemSectionPanel" Spacing="14" Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="SYSTEM &amp; FILE ICONS" Style="{StaticResource SectionEyebrowStyle}" />
+                                <TextBlock Text="Safe per-user customization (no admin required) with full registry backup &amp; restore." FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Apply All" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnApplyAllSystemIconsClicked" />
+                                <Button Content="Restore All" CornerRadius="8" Padding="12,6" Click="OnRestoreAllSystemIconsClicked" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="SystemIconsListPanel" Spacing="8" />
+                    </StackPanel>
+
+                    <!-- PANEL 3: THIRD-PARTY APPS & GAMES (BETA) -->
+                    <StackPanel x:Name="AppsSectionPanel" Spacing="14" Visibility="Collapsed">
+                        <Grid ColumnSpacing="14" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="THIRD-PARTY APP SHORTCUTS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                                    <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="999" Padding="8,1">
+                                        <TextBlock Text="BETA" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="Applies your style to .lnk shortcuts without editing .exe files. Turning this toggle off automatically restores all customized shortcuts to their original icons." FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ToggleSwitch
+                                x:Name="EnableAppsBetaToggle"
+                                Grid.Column="1"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                OnContent="On"
+                                OffContent="Off"
+                                MinWidth="0" />
+                        </Grid>
+
+                        <StackPanel x:Name="AppsBetaActionsPanel" Spacing="12" Visibility="Collapsed">
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Scan Desktop" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnScanShortcutsClicked" />
+                                    <Button Content="Pick Shortcut (.lnk)…" CornerRadius="8" Padding="12,6" Click="OnPickShortcutClicked" />
+                                    <Button Content="Restore All" CornerRadius="8" Padding="12,6" Click="OnRestoreAllShortcutsClicked" />
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <StackPanel x:Name="AppsListPanel" Spacing="8" />
+                        </StackPanel>
+                    </StackPanel>
+
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

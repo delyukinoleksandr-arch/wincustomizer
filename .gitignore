@@ -1,0 +1,23 @@
+# Build outputs
+**/bin/
+**/obj/
+WindowsCustomizer/
+releases/
+*.lnk
+*.zip
+*.sha256
+
+# Visual Studio / VS Code / Rider
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# OS & temp
+Thumbs.db
+desktop.ini
+Desktop.ini
+.DS_Store
+*.log
+*.tmp

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.AppearancePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="32,20,32,36">
+        <StackPanel Spacing="22" MaxWidth="920" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="PERSONALIZATION" Style="{StaticResource SectionEyebrowStyle}" />
+                <TextBlock Text="Appearance" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock Text="Configure how Windows Customizer looks and define global folder material defaults." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <!-- App Visual Preferences -->
+            <Border Style="{StaticResource SurfaceCardStyle}">
+                <StackPanel Spacing="18">
+                    <TextBlock Text="APPLICATION INTERFACE" Style="{StaticResource SectionEyebrowStyle}" />
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Color Theme" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Match Windows light/dark mode or override it for this app." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="ThemeCombo" Width="170" HorizontalAlignment="Right" SelectionChanged="OnThemeChanged">
+                            <ComboBoxItem Content="Follow System" Tag="System" />
+                            <ComboBoxItem Content="Light" Tag="Light" />
+                            <ComboBoxItem Content="Dark" Tag="Dark" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Window Material" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Subtle translucent backdrop behind the application chrome." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="BackdropCombo" Width="170" HorizontalAlignment="Right" SelectionChanged="OnBackdropChanged">
+                            <ComboBoxItem Content="Mica" Tag="Mica" />
+                            <ComboBoxItem Content="Mica Alt" Tag="MicaAlt" />
+                            <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Global Folder Defaults -->
+            <Border Style="{StaticResource SurfaceCardStyle}">
+                <StackPanel Spacing="18">
+                    <TextBlock Text="GLOBAL FOLDER DEFAULTS" Style="{StaticResource SectionEyebrowStyle}" />
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Sync with Windows Accent Color" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Automatically regenerate synced folder icons whenever Windows accent changes." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="GlobalSyncToggle" HorizontalAlignment="Right" OnContent="On" OffContent="Off" Toggled="OnGlobalSyncToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Default Folder Material" FontSize="14" FontWeight="Medium" />
+                            <TextBlock Text="Material applied to newly added folders unless overridden individually." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="DefaultMaterialCombo" Width="190" HorizontalAlignment="Right" SelectionChanged="OnDefaultMaterialChanged">
+                            <ComboBoxItem Content="Standard" Tag="Standard" />
+                            <ComboBoxItem Content="Matte" Tag="Matte" />
+                            <ComboBoxItem Content="Glossy" Tag="Glossy" />
+                            <ComboBoxItem Content="Metallic" Tag="Metallic" />
+                            <ComboBoxItem Content="Frosted Glass" Tag="FrostedGlass" />
+                            <ComboBoxItem Content="Liquid Glass" Tag="LiquidGlass" />
+                            <ComboBoxItem Content="Clear Glass" Tag="ClearGlass" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Future Expansion Modules -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Opacity="0.88">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="UPCOMING MODULES" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
+                        <Border Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}" CornerRadius="999" Padding="8,2" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <TextBlock Text="Coming Soon" FontSize="10.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock
+                        Text="System icons (Recycle Bin, This PC, Network), application shortcut icons, desktop layout tweaks, and Explorer surface effects will plug into this same modular engine in future milestones."
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>
