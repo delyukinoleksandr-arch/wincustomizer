@@ -2,6 +2,7 @@ using WindowsCustomizer.Core.Integration;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Rendering;
+using WindowsCustomizer.Core.Spotlight;
 using WindowsCustomizer.Core.Storage;
 using WindowsCustomizer.Core.Updates;
 
@@ -20,6 +21,8 @@ public sealed class AppServices : IDisposable
     public SystemIconManager SystemIconManager { get; }
     public ShortcutIconManager ShortcutIconManager { get; }
     public LabelStyleManager LabelStyleManager { get; }
+    public SpotlightSearchEngine SpotlightEngine { get; }
+    public ClipboardHistoryService ClipboardHistory { get; }
     public WindowsAccentColorService AccentService { get; }
     public GitHubUpdateManager UpdateManager { get; }
 
@@ -42,6 +45,8 @@ public sealed class AppServices : IDisposable
         SystemIconManager = new SystemIconManager(ConfigManager.DataDirectory);
         ShortcutIconManager = new ShortcutIconManager(ConfigManager.DataDirectory);
         LabelStyleManager = new LabelStyleManager(ConfigManager.DataDirectory);
+        SpotlightEngine = new SpotlightSearchEngine();
+        ClipboardHistory = new ClipboardHistoryService();
         AccentService = new WindowsAccentColorService();
         UpdateManager = new GitHubUpdateManager();
 
@@ -82,6 +87,7 @@ public sealed class AppServices : IDisposable
 
         AccentService.AccentColorChanged += OnSystemAccentChanged;
         AccentService.StartListening();
+        ApplySpotlightClipboardState();
 
         if (Settings.CheckUpdatesOnStartup)
         {
@@ -966,9 +972,18 @@ public sealed class AppServices : IDisposable
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public void ApplySpotlightClipboardState()
+    {
+        if (Settings.EnableSpotlight && Settings.SpotlightClipboardHistory)
+            ClipboardHistory.Start();
+        else
+            ClipboardHistory.Stop();
+    }
+
     public void Dispose()
     {
         AccentService.AccentColorChanged -= OnSystemAccentChanged;
         AccentService.Dispose();
+        ClipboardHistory.Dispose();
     }
 }

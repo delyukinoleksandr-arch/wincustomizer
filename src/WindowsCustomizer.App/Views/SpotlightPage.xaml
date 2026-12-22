@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.SpotlightPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="SpotTitleText" Text="Spotlight" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="SpotSubtitleText" Text="macOS Tahoe-inspired quick launcher for apps, files, calculator, unit conversions, actions, and clipboard history." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <!-- Master Enable Toggle Card (macOS System Settings style) -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="SpotEnableTitle" Text="Enable Spotlight" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="SpotEnableDesc" Text="Press your hotkey anytime to open the floating translucent search bar. Uses zero extra RAM when turned off." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EnableSpotlightToggle" Grid.Column="1" VerticalAlignment="Center" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnEnableSpotlightToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="SpotHotkeyTitle" Text="Shortcut Key" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="SpotHotkeyDesc" Text="Global keyboard shortcut to open or close Spotlight." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="HotkeyCombo" Grid.Column="1" Width="178" VerticalAlignment="Center" SelectionChanged="OnHotkeyChanged">
+                            <ComboBoxItem Content="Alt + Space" Tag="Alt+Space" />
+                            <ComboBoxItem Content="Ctrl + Space" Tag="Ctrl+Space" />
+                            <ComboBoxItem Content="Ctrl + Alt + Space" Tag="Ctrl+Alt+Space" />
+                            <ComboBoxItem Content="Win + Alt + Space" Tag="Win+Alt+Space" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="OpenSpotlightBtn" Content="Open Spotlight" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="16,7" Click="OnOpenSpotlightClicked" />
+                            <Button x:Name="ClearClipboardBtn" Content="Clear Clipboard History" CornerRadius="8" Padding="14,7" Click="OnClearClipboardClicked" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Search Sources (mirrors macOS System Settings → Spotlight toggles) -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="SpotSourcesHeader" Text="Search Results" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                    <StackPanel>
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#0A84FF">
+                                    <FontIcon Glyph="&#xE7F4;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcAppsText" Text="Applications" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcAppsToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#3B82F6">
+                                    <FontIcon Glyph="&#xE8B7;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcFilesText" Text="Files &amp; Folders" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcFilesToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#FF9F0A">
+                                    <FontIcon Glyph="&#xE8EF;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcCalcText" Text="Calculator &amp; Unit Converter" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcCalcToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#6366F1">
+                                    <FontIcon Glyph="&#xE756;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcActionsText" Text="Quick Actions" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcActionsToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#30D158">
+                                    <FontIcon Glyph="&#xE77F;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcClipText" Text="Clipboard History" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcClipToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Width="26" Height="26" CornerRadius="7" Background="#5E5CE6">
+                                    <FontIcon Glyph="&#xE774;" FontSize="12.5" Foreground="White" />
+                                </Border>
+                                <TextBlock x:Name="SrcWebText" Text="Web Search Fallback" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="SrcWebToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnSourceToggled" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <TextBlock
+                Text="Shortcuts: Ctrl+1 Apps · Ctrl+2 Files · Ctrl+3 Actions · Ctrl+4 Clipboard · Ctrl+R Reveal in Explorer · Esc Close"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

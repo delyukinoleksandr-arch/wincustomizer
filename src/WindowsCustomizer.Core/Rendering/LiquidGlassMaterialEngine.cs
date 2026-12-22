@@ -1,3 +1,4 @@
+using System.Buffers;
 using WindowsCustomizer.Core.Models;
 
 namespace WindowsCustomizer.Core.Rendering;
@@ -85,7 +86,11 @@ public static class LiquidGlassMaterialEngine
 
         // Reuse precomputed static front-flap shadow blur from SystemFolderAssetProvider
         float[] frontShadowBlur = assets.FrontShadowBlur;
-        float[] sharpBackdrop = new float[n * 4];
+        int backdropLen = n * 4;
+        float[] sharpBackdrop = ArrayPool<float>.Shared.Rent(backdropLen);
+        Array.Clear(sharpBackdrop, 0, backdropLen);
+        try
+        {
 
         float keyAngle = -0.18f; // subtle top-left overhead key light
         float keyLx = MathF.Sin(keyAngle);
@@ -356,6 +361,11 @@ public static class LiquidGlassMaterialEngine
         });
 
         return new RawImage(size, size, output);
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(sharpBackdrop);
+        }
     }
 
     private static float GlassHighlight(

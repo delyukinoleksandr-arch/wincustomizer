@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.6.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.6.0 — Official Windows Installer (Setup.exe) &amp; Clean Uninstaller&#x0a;• Zero-admin per-user WindowsCustomizer-v0.6.0-Setup.exe installer with English, Українська, Deutsch, Español &amp; Polski&#x0a;• Adds Start Menu shortcut, optional Desktop shortcut, and standard Windows Settings → Apps uninstall entry&#x0a;• Full automatic --uninstall-cleanup restores all folders, system icons (incl. Recycle Bin), app shortcuts, desktop font, context menu &amp; Startup key on uninstall&#x0a;• In-app updater now prefers Setup.exe, verifies SHA-256, and offers one-click Install Now"
+                        Text="v0.7.0 — macOS Tahoe Spotlight Launcher &amp; RAM Optimization&#x0a;• Added macOS Tahoe-inspired Spotlight launcher with master Enable toggle &amp; customizable hotkey (Alt+Space default)&#x0a;• Instant search across Applications, Files &amp; Folders, Inline Calculator &amp; Unit Converter, Quick Actions, Clipboard History &amp; Web Search&#x0a;• Translucent floating Acrylic window with category filter pills (Ctrl+1–4), right-hand Preview Pane &amp; keyboard navigation&#x0a;• Zero extra RAM when Spotlight is turned off (lazy window &amp; cache disposal)&#x0a;• Bundled v0.6.1 RAM optimizations: ArrayPool LOH buffers, non-concurrent GC, TieredPGO &amp; tray memory trimming (~51 MB Working Set in tray!)"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

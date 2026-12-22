@@ -65,6 +65,17 @@ public sealed class SystemIconManager
         _ => string.Empty
     };
 
+    /// <summary>Releases cached 256×256 base icon bitmaps to free RAM when idle/minimized to tray.</summary>
+    public void ClearBaseCache()
+    {
+        lock (_lock)
+        {
+            _baseCache.Clear();
+            _zipperOverlay256 = null;
+            _zipperAttempted = false;
+        }
+    }
+
     public RawImage GetBaseIcon(SystemIconTarget target)
     {
         lock (_lock)

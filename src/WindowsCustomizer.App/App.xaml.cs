@@ -117,6 +117,10 @@ public partial class App : Application
         {
             _window.Activate();
         }
+        else
+        {
+            _window.TrimIdleMemory(delayMs: 2500);
+        }
     }
 
     private static (string Mode, string Arg1, string Arg2) ParseCommandLine(string[] args)
@@ -302,6 +306,7 @@ public partial class App : Application
         _trayIcon?.Dispose();
         _trayIcon = null;
         Services?.Dispose();
+        _window?.CleanupSpotlightOnExit();
         _window?.Close();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();

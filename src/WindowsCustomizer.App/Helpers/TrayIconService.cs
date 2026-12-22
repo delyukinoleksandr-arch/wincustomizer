@@ -30,6 +30,7 @@ public sealed class TrayIconService : IDisposable
     private const uint TPM_RETURNCMD = 0x0100;
 
     private const uint CMD_OPEN = 1001;
+    private const uint CMD_SPOTLIGHT = 1004;
     private const uint CMD_TOGGLE_SYNC = 1002;
     private const uint CMD_EXIT = 1003;
 
@@ -144,6 +145,10 @@ public sealed class TrayIconService : IDisposable
         try
         {
             AppendMenu(menu, MF_STRING, CMD_OPEN, "Open Windows Customizer");
+            if (_services.Settings.EnableSpotlight)
+            {
+                AppendMenu(menu, MF_STRING, CMD_SPOTLIGHT, $"Spotlight ({_services.Settings.SpotlightHotkey})");
+            }
             uint syncFlags = MF_STRING | (_services.Settings.SyncWithWindowsAccent ? MF_CHECKED : 0u);
             AppendMenu(menu, syncFlags, CMD_TOGGLE_SYNC, "Sync with Windows Accent");
             AppendMenu(menu, MF_SEPARATOR, 0, null);
@@ -167,6 +172,9 @@ public sealed class TrayIconService : IDisposable
         {
             case CMD_OPEN:
                 _onOpen();
+                break;
+            case CMD_SPOTLIGHT:
+                App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => App.MainWindowInstance?.ShowSpotlightNow());
                 break;
             case CMD_TOGGLE_SYNC:
                 _services.Settings.SyncWithWindowsAccent = !_services.Settings.SyncWithWindowsAccent;

@@ -37,6 +37,16 @@ public sealed class AppSettings
     /// <summary>Opt-in beta feature allowing stylizing third-party app shortcut (.lnk) icons.</summary>
     public bool EnableThirdPartyAppIconsBeta { get; set; } = false;
 
+    // macOS Tahoe-inspired Spotlight Launcher
+    public bool EnableSpotlight { get; set; } = false;
+    public string SpotlightHotkey { get; set; } = "Alt+Space";
+    public bool SpotlightSearchApps { get; set; } = true;
+    public bool SpotlightSearchFiles { get; set; } = true;
+    public bool SpotlightCalculator { get; set; } = true;
+    public bool SpotlightActions { get; set; } = true;
+    public bool SpotlightClipboardHistory { get; set; } = true;
+    public bool SpotlightWebSearch { get; set; } = true;
+
     public List<FolderCustomization> Folders { get; set; } = new();
     public List<SystemIconCustomization> SystemIcons { get; set; } = new();
     public List<AppShortcutCustomization> AppShortcuts { get; set; } = new();

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -9,6 +11,7 @@ using Windows.Graphics;
 using WindowsCustomizer.App.Views;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
+using WindowsCustomizer.Core.Spotlight;
 using WinRT.Interop;
 
 namespace WindowsCustomizer.App;
@@ -18,6 +21,8 @@ public sealed partial class MainWindow : Window
     private readonly AppServices _services;
     private readonly AppWindow _appWindow;
     private readonly IntPtr _hwnd;
+    private readonly SpotlightHotkeyService _spotlightHotkey = new();
+    private SpotlightWindow? _spotlightWindow;
     private DispatcherTimer? _bannerTimer;
 
     public MainWindow(AppServices services)
@@ -51,9 +56,48 @@ public sealed partial class MainWindow : Window
         Localizer.LanguageChanged += OnLanguageChanged;
         ApplyLocalization();
 
+        _spotlightHotkey.HotkeyPressed += (_, _) => DispatcherQueue.TryEnqueue(ToggleSpotlight);
+        if (_services.Settings.EnableSpotlight)
+        {
+            ConfigureSpotlight(true, _services.Settings.SpotlightHotkey);
+        }
+
         // Default to Home page
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo("home");
+    }
+
+    public bool ConfigureSpotlight(bool enabled, string hotkey)
+    {
+        _services.ApplySpotlightClipboardState();
+        if (!enabled)
+        {
+            _spotlightHotkey.Unregister();
+            _spotlightWindow?.Close();
+            _spotlightWindow = null;
+            _services.SpotlightEngine.ClearCache();
+            return true;
+        }
+        return _spotlightHotkey.Register(hotkey);
+    }
+
+    public void ToggleSpotlight()
+    {
+        _spotlightWindow ??= new SpotlightWindow(_services);
+        _spotlightWindow.Toggle();
+    }
+
+    public void ShowSpotlightNow()
+    {
+        _spotlightWindow ??= new SpotlightWindow(_services);
+        _spotlightWindow.ShowSpotlight();
+    }
+
+    public void CleanupSpotlightOnExit()
+    {
+        _spotlightHotkey.Dispose();
+        _spotlightWindow?.Close();
+        _spotlightWindow = null;
     }
 
     private void OnLanguageChanged(object? sender, string lang) =>
@@ -66,6 +110,7 @@ public sealed partial class MainWindow : Window
         NavSystemText.Text = Localizer.T("nav_system");
         NavAppearanceText.Text = Localizer.T("nav_appearance");
         NavFontsText.Text = Localizer.T("nav_fonts");
+        NavSpotlightText.Text = Localizer.T("nav_spotlight");
         NavUpdatesText.Text = Localizer.T("nav_updates");
         NavSettingsText.Text = Localizer.T("nav_settings");
     }
@@ -82,6 +127,7 @@ public sealed partial class MainWindow : Window
             "system" => typeof(SystemAppsPage),
             "appearance" => typeof(AppearancePage),
             "fonts" => typeof(FontsPage),
+            "spotlight" => typeof(SpotlightPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)
@@ -193,6 +239,28 @@ public sealed partial class MainWindow : Window
     public void HideToTray()
     {
         ShowWindow(_hwnd, SW_HIDE);
+        TrimIdleMemory();
+    }
+
+    /// <summary>
+    /// Releases transient preview caches, compacts the .NET Large Object Heap, and trims
+    /// unused physical working-set pages so background tray operation uses minimal RAM.
+    /// </summary>
+    public void TrimIdleMemory(int delayMs = 600)
+    {
+        Task.Run(async () =>
+        {
+            try
+            {
+                if (delayMs > 0) await Task.Delay(delayMs);
+                _services.SystemIconManager.ClearBaseCache();
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (nint)(-1), (nint)(-1));
+            }
+            catch { }
+        });
     }
 
     public void ShowFromTray()
@@ -230,4 +298,7 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr hProcess, nint dwMinimumWorkingSetSize, nint dwMaximumWorkingSetSize);
 }

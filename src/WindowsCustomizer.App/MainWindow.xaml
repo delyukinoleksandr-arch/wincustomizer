@@ -38,7 +38,7 @@
                     VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TitleVersionText"
-                        Text="v0.6.0"
+                        Text="v0.7.0"
                         FontSize="10"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Border>
@@ -104,6 +104,17 @@
                             <FontIcon Glyph="&#xE8D2;" FontSize="11.5" Foreground="White" />
                         </Border>
                         <TextBlock x:Name="NavFontsText" Text="Fonts" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItemSeparator />
+
+                <NavigationViewItem Tag="spotlight">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#4F46E5">
+                            <FontIcon Glyph="&#xE721;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavSpotlightText" Text="Spotlight" FontSize="13.5" VerticalAlignment="Center" />
                     </StackPanel>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
