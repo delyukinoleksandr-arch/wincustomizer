@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.2" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.3" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.2 — Pixel-Faithful macOS Tahoe 26 Spotlight (5 Floating Glass Islands)&#x0a;• Idle Spotlight now renders as 5 genuinely SEPARATE floating Liquid Glass islands: 410×56 search pill + 4× 56×56 circles (Apps, Files, Actions, Clipboard) clipped via Win32 CombineRgn so wallpaper shows through every gap&#x0a;• Expanded card switches seamlessly to one unified frosted Liquid Glass sheet matching macOS Tahoe screenshots (both Light &amp; Dark themes!)&#x0a;• Dynamic header icon swaps per category with active pill chip &amp; inline ghost suggestion pill (— Top Result)&#x0a;• Crisp 2-line result rows with real native Windows icons and subtle right tag badges"
+                        Text="v0.7.3 — True Per-Pixel Alpha Liquid Glass Spotlight (Zero DWM Box)&#x0a;• Rebuilt Spotlight on native Win32 WS_EX_LAYERED + UpdateLayeredWindow + GDI+ vector engine — completely eliminates the Windows 11 DWM grey rectangle &amp; jagged clipping&#x0a;• Captures real desktop wallpaper behind Spotlight via BitBlt and applies real Gaussian blur, SDF edge lens refraction, Fresnel specular rims &amp; feathered floating shadows&#x0a;• Idle state renders 5 genuinely separate floating glass islands (pill + 4 circular Tahoe icons) with 100% open transparent gaps&#x0a;• Full Unicode typing (Ukrainian + English), Ctrl+V paste, hover states, Light/Dark adaptive glass matching real wallpaper brightness &amp; even lower RAM"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

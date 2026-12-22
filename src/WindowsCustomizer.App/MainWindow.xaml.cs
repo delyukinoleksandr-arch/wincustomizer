@@ -22,7 +22,7 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private readonly IntPtr _hwnd;
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
-    private SpotlightWindow? _spotlightWindow;
+    private NativeGlassSpotlight? _spotlightWindow;
     private DispatcherTimer? _bannerTimer;
 
     public MainWindow(AppServices services)
@@ -73,9 +73,10 @@ public sealed partial class MainWindow : Window
         if (!enabled)
         {
             _spotlightHotkey.Unregister();
-            _spotlightWindow?.Close();
+            _spotlightWindow?.Dispose();
             _spotlightWindow = null;
             _services.SpotlightEngine.ClearCache();
+            Helpers.ShellIconExtractor.ClearCache();
             return true;
         }
         return _spotlightHotkey.Register(hotkey);
@@ -83,20 +84,20 @@ public sealed partial class MainWindow : Window
 
     public void ToggleSpotlight()
     {
-        _spotlightWindow ??= new SpotlightWindow(_services);
+        _spotlightWindow ??= new NativeGlassSpotlight(_services);
         _spotlightWindow.Toggle();
     }
 
     public void ShowSpotlightNow()
     {
-        _spotlightWindow ??= new SpotlightWindow(_services);
+        _spotlightWindow ??= new NativeGlassSpotlight(_services);
         _spotlightWindow.ShowSpotlight();
     }
 
     public void CleanupSpotlightOnExit()
     {
         _spotlightHotkey.Dispose();
-        _spotlightWindow?.Close();
+        _spotlightWindow?.Dispose();
         _spotlightWindow = null;
     }
 
