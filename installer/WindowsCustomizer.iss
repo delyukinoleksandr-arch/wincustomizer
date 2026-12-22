@@ -44,7 +44,6 @@ UninstallDisplayName={#MyAppName}
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
-AppMutex=Local\WindowsCustomizer_SingleInstance
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
@@ -75,6 +74,16 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--uninstall-cleanup"; Flags: runhidden waituntilterminated; RunOnceId: "CleanupIconsAndShell"
 
 [Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  { Automatically close any background tray instance so users never see "already running" errors }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM WindowsCustomizer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(350);
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DataDir: String;

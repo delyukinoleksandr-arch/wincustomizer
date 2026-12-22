@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.5" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.6" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.5 — Rock-Solid One-Click Updater&#x0a;• Clicking Install Update now shows a live Downloading spinner, verifies SHA-256, and immediately starts Setup.exe without silent failures or extra dialogs&#x0a;• If Windows blocks auto-launch, displays the exact error message and opens the folder with the verified installer highlighted&#x0a;• Caches the verified installer path so clicking Run Installer doesn't re-download 44 MB"
+                        Text="v0.7.6 — Seamless Upgrades (Auto-Closes Hidden Tray App)&#x0a;• Setup.exe no longer shows &quot;already running&quot; when Windows Customizer is minimized to the System Tray&#x0a;• Automatically closes any background instance right before updating files and starts the new version cleanly&#x0a;• Includes all v0.7.5 one-click updater fixes and v0.7.4 compact 60fps Liquid Glass Spotlight"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"
