@@ -27,7 +27,7 @@ public sealed class AppSettings
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
     public AppBackdropPreference Backdrop { get; set; } = AppBackdropPreference.Mica;
 
-    public string GitHubRepository { get; set; } = "windows-customizer/windows-customizer";
+    public string GitHubRepository { get; set; } = "delyukinoleksandr-arch/wincustomizer";
     public bool CheckUpdatesOnStartup { get; set; } = true;
 
     /// <summary>Opt-in beta feature allowing stylizing third-party app shortcut (.lnk) icons.</summary>
