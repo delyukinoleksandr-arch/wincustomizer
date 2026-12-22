@@ -47,11 +47,15 @@ public sealed class AppServices : IDisposable
         Settings = ConfigManager.Load();
         CurrentAccentHex = WindowsAccentColorService.GetCurrentAccentColorHex();
 
-        // Sync startup & Explorer context menu toggles with live registry state
+        // Sync startup & Explorer context menu toggles with live registry state (auto-upgrades menu schema)
         Settings.StartWithWindows = StartupManager.IsEnabled();
-        if (Settings.EnableExplorerContextMenu && !ContextMenuManager.IsRegistered())
+        if (Settings.EnableExplorerContextMenu && (!ContextMenuManager.IsRegistered() || Settings.ContextMenuSchemaVersion < ContextMenuManager.CurrentSchemaVersion))
         {
-            ContextMenuManager.SetEnabled(true);
+            if (ContextMenuManager.SetEnabled(true))
+            {
+                Settings.ContextMenuSchemaVersion = ContextMenuManager.CurrentSchemaVersion;
+                ConfigManager.Save(Settings);
+            }
         }
 
         if (Settings.SyncWithWindowsAccent)
@@ -275,6 +279,201 @@ public sealed class AppServices : IDisposable
         MaterialParameters? paramsOverride = null,
         bool? syncAccentOverride = null) =>
         Task.Run(() => ApplyGlobalStyleToAllFolders(colorOverride, materialOverride, paramsOverride, syncAccentOverride));
+
+    /// <summary>
+    /// Unified macOS-style "Apply to All": saves the global style and applies it harmoniously
+    /// across all customized folders (preserving per-folder emoji/photos), all Windows System
+    /// icons, and any customized Beta app shortcuts (if Beta is enabled).
+    /// </summary>
+    public Task<(int FoldersOk, int SystemOk, int AppsOk, int Failed)> ApplyStyleToEverythingAsync(
+        string colorHex,
+        FolderMaterial material,
+        MaterialParameters parameters,
+        bool syncWithAccent) => Task.Run(() =>
+    {
+        string targetColor = syncWithAccent ? CurrentAccentHex : colorHex;
+        MaterialParameters cleanBaseParams = parameters with { CustomImagePath = null, EmojiGlyph = null };
+
+        List<FolderCustomization> foldersSnapshot;
+        List<AppShortcutCustomization> shortcutsSnapshot;
+        bool betaEnabled;
+        lock (_stateLock)
+        {
+            Settings.GlobalColorHex = targetColor;
+            Settings.GlobalMaterial = material;
+            Settings.GlobalParameters = cleanBaseParams;
+            Settings.SyncWithWindowsAccent = syncWithAccent;
+            foldersSnapshot = Settings.Folders.ToList();
+            betaEnabled = Settings.EnableThirdPartyAppIconsBeta;
+            shortcutsSnapshot = betaEnabled ? Settings.AppShortcuts.ToList() : [];
+        }
+
+        int fOk = 0, sOk = 0, aOk = 0, fail = 0;
+
+        // 1. Folders (preserve each folder's personal symbol/photo if it has one)
+        foreach (var folder in foldersSnapshot)
+        {
+            var mergedParams = cleanBaseParams with
+            {
+                EmojiGlyph = folder.Parameters.EmojiGlyph,
+                CustomImagePath = folder.Parameters.CustomImagePath
+            };
+            var res = FolderEngine.ApplyCustomization(
+                folder.FolderPath, targetColor, material, mergedParams, folder.ActiveIconPath, refreshShellImmediately: false);
+            if (res.Success)
+            {
+                lock (_stateLock)
+                {
+                    var live = Settings.Folders.FirstOrDefault(f =>
+                        string.Equals(BackupManager.NormalizePath(f.FolderPath), BackupManager.NormalizePath(folder.FolderPath), StringComparison.OrdinalIgnoreCase));
+                    if (material == FolderMaterial.Original && string.IsNullOrWhiteSpace(mergedParams.CustomImagePath) && string.IsNullOrWhiteSpace(mergedParams.EmojiGlyph))
+                    {
+                        if (live is not null) Settings.Folders.Remove(live);
+                    }
+                    else if (live is not null)
+                    {
+                        live.ColorHex = targetColor;
+                        live.Material = material;
+                        live.Parameters = mergedParams;
+                        live.FollowGlobalStyle = true;
+                        live.SyncWithAccentColor = syncWithAccent;
+                        live.ActiveIconPath = res.IconPath;
+                        live.LastAppliedUtc = DateTimeOffset.UtcNow;
+                    }
+                }
+                fOk++;
+            }
+            else fail++;
+        }
+
+        // 2. Windows System & File Icons
+        foreach (var target in Enum.GetValues<SystemIconTarget>())
+        {
+            string? prevIcon;
+            lock (_stateLock)
+            {
+                prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
+            }
+            var res = SystemIconManager.Apply(target, targetColor, material, cleanBaseParams, prevIcon);
+            if (res.Success)
+            {
+                lock (_stateLock)
+                {
+                    var existing = Settings.SystemIcons.FirstOrDefault(s => s.Target == target);
+                    if (material == FolderMaterial.Original)
+                    {
+                        if (existing is not null) Settings.SystemIcons.Remove(existing);
+                    }
+                    else
+                    {
+                        if (existing is null)
+                        {
+                            existing = new SystemIconCustomization { Target = target };
+                            Settings.SystemIcons.Add(existing);
+                        }
+                        existing.ColorHex = targetColor;
+                        existing.Material = material;
+                        existing.Parameters = cleanBaseParams;
+                        existing.ActiveIconPath = res.IconPath;
+                        existing.LastAppliedUtc = DateTimeOffset.UtcNow;
+                    }
+                }
+                sOk++;
+            }
+            else fail++;
+        }
+
+        // 3. Third-party app shortcuts (only if Beta enabled)
+        foreach (var sc in shortcutsSnapshot)
+        {
+            var (res, updated) = ShortcutIconManager.Apply(sc.ShortcutPath, targetColor, material, cleanBaseParams, sc);
+            if (res.Success)
+            {
+                lock (_stateLock)
+                {
+                    Settings.AppShortcuts.RemoveAll(s => string.Equals(s.ShortcutPath, sc.ShortcutPath, StringComparison.OrdinalIgnoreCase));
+                    if (updated is not null) Settings.AppShortcuts.Add(updated);
+                }
+                aOk++;
+            }
+            else fail++;
+        }
+
+        List<string?> keepIcons;
+        lock (_stateLock)
+        {
+            ConfigManager.Save(Settings);
+            keepIcons = Settings.Folders.Select(f => f.ActiveIconPath).ToList();
+        }
+
+        ExplorerCacheRefresher.RefreshShellIcons();
+        FolderEngine.CleanupOrphanedIcons(keepIcons);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return (fOk, sOk, aOk, fail);
+    });
+
+    #region Quick Explorer Context Menu Actions
+
+    public FolderOperationResult QuickSetFolderColor(string folderPath, string colorHex)
+    {
+        if (!Directory.Exists(folderPath)) return new FolderOperationResult(false, folderPath, "Folder not found.");
+        string normalized = BackupManager.NormalizePath(folderPath);
+        FolderCustomization? existing;
+        FolderMaterial mat;
+        MaterialParameters matParams;
+        lock (_stateLock)
+        {
+            existing = Settings.Folders.FirstOrDefault(f => string.Equals(BackupManager.NormalizePath(f.FolderPath), normalized, StringComparison.OrdinalIgnoreCase));
+            mat = existing?.Material is { } m && m != FolderMaterial.Original ? m : Settings.GlobalMaterial;
+            if (mat == FolderMaterial.Original) mat = FolderMaterial.LiquidGlass;
+            matParams = existing?.Parameters ?? Settings.GlobalParameters;
+        }
+        return AddOrApplyFolder(normalized, colorHex, mat, matParams, followGlobal: false, syncWithAccent: false);
+    }
+
+    public FolderOperationResult QuickSetFolderMaterial(string folderPath, FolderMaterial material)
+    {
+        if (!Directory.Exists(folderPath)) return new FolderOperationResult(false, folderPath, "Folder not found.");
+        string normalized = BackupManager.NormalizePath(folderPath);
+        FolderCustomization? existing;
+        string color;
+        MaterialParameters baseParams;
+        lock (_stateLock)
+        {
+            existing = Settings.Folders.FirstOrDefault(f => string.Equals(BackupManager.NormalizePath(f.FolderPath), normalized, StringComparison.OrdinalIgnoreCase));
+            color = existing?.ColorHex ?? EffectiveGlobalColorHex;
+            baseParams = existing?.Parameters ?? Settings.GlobalParameters;
+        }
+        var matParams = MaterialParameters.DefaultFor(material) with
+        {
+            ShowInnerSheet = baseParams.ShowInnerSheet,
+            EmojiGlyph = baseParams.EmojiGlyph,
+            CustomImagePath = null
+        };
+        return AddOrApplyFolder(normalized, color, material, matParams, followGlobal: false, syncWithAccent: existing?.SyncWithAccentColor ?? false);
+    }
+
+    public FolderOperationResult QuickSetFolderEmoji(string folderPath, string emoji)
+    {
+        if (!Directory.Exists(folderPath)) return new FolderOperationResult(false, folderPath, "Folder not found.");
+        string normalized = BackupManager.NormalizePath(folderPath);
+        FolderCustomization? existing;
+        string color;
+        FolderMaterial mat;
+        MaterialParameters baseParams;
+        lock (_stateLock)
+        {
+            existing = Settings.Folders.FirstOrDefault(f => string.Equals(BackupManager.NormalizePath(f.FolderPath), normalized, StringComparison.OrdinalIgnoreCase));
+            color = existing?.ColorHex ?? EffectiveGlobalColorHex;
+            mat = existing?.Material is { } m && m != FolderMaterial.Original ? m : Settings.GlobalMaterial;
+            if (mat == FolderMaterial.Original) mat = FolderMaterial.LiquidGlass;
+            baseParams = existing?.Parameters ?? Settings.GlobalParameters;
+        }
+        var matParams = baseParams with { EmojiGlyph = emoji, CustomImagePath = null };
+        return AddOrApplyFolder(normalized, color, mat, matParams, followGlobal: false, syncWithAccent: existing?.SyncWithAccentColor ?? false);
+    }
+
+    #endregion
 
     public FolderOperationResult RestoreFolder(string folderPath)
     {

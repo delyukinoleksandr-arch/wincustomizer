@@ -45,6 +45,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Content="Choose App…" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="12,6" Click="OnPickShortcutClicked" />
                         <Button Content="Appearance" CornerRadius="8" Padding="12,6" Click="OnOpenAppearanceClicked" />
                     </StackPanel>
                 </Grid>
@@ -52,9 +53,13 @@
 
             <!-- Section 1: Windows System & File Icons -->
             <StackPanel Spacing="10">
-                <Grid>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="WINDOWS SYSTEM &amp; FILE ICONS" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                         <Button Content="Apply All System" Style="{StaticResource AccentButtonStyle}" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnApplyAllSystemClicked" />
                         <Button Content="Restore All" CornerRadius="7" Padding="12,5" FontSize="12" Click="OnRestoreAllSystemClicked" />
                     </StackPanel>

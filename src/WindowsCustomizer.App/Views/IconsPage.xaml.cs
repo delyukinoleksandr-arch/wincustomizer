@@ -69,6 +69,7 @@ public sealed partial class IconsPage : Page
         LoadFromGlobalStyle();
 
         MaterialGrid.SelectionChanged += OnMaterialSelectionChanged;
+        ApplyToAllToggle.Toggled += OnApplyToAllToggled;
         SyncAccentToggle.Toggled += OnSyncAccentToggled;
         FilesInsideToggle.Toggled += OnFilesInsideToggled;
         HexInput.TextChanged += OnHexInputChanged;
@@ -94,6 +95,13 @@ public sealed partial class IconsPage : Page
     {
         _pageActive = true;
         _services.AccentColorChanged += OnAccentChanged;
+
+        _suppressUiEvents = true;
+        ApplyToAllToggle.IsOn = _services.Settings.ApplyToAllMode;
+        _suppressUiEvents = false;
+        UpdateTargetHeaderUi(
+            _editingFolderPath is null ? null : System.IO.Path.GetFileName(_editingFolderPath.TrimEnd('\\')),
+            _editingFolderPath is not null);
 
         PreviewOriginalImg.Source = BitmapHelper.ToWriteableBitmap(
             _services.Renderer.RenderPreview(_selectedColorHex, FolderMaterial.Original, 256));
@@ -174,15 +182,21 @@ public sealed partial class IconsPage : Page
         });
     }
 
-    public void ConsumePendingFolderFromContextMenu()
+    public async void ConsumePendingFolderFromContextMenu()
     {
         string? pending = MainWindow.PendingFolderToCustomize;
+        bool openPhoto = MainWindow.PendingOpenPhotoPicker;
         if (string.IsNullOrWhiteSpace(pending) || !Directory.Exists(pending)) return;
         MainWindow.PendingFolderToCustomize = null;
+        MainWindow.PendingOpenPhotoPicker = false;
 
         string normalized = BackupManager.NormalizePath(pending);
         var existing = _services.Settings.Folders.FirstOrDefault(f =>
             string.Equals(BackupManager.NormalizePath(f.FolderPath), normalized, StringComparison.OrdinalIgnoreCase));
+
+        _suppressUiEvents = true;
+        ApplyToAllToggle.IsOn = false;
+        _suppressUiEvents = false;
 
         if (existing is not null)
         {
@@ -197,6 +211,19 @@ public sealed partial class IconsPage : Page
             SchedulePreviewRender(immediate: true);
         }
         _services.RaiseStatus($"Editing folder: {System.IO.Path.GetFileName(normalized.TrimEnd('\\'))}");
+
+        if (openPhoto && App.MainWindowInstance is not null)
+        {
+            string? imgPath = await FolderPickerHelper.PickImageAsync(App.MainWindowInstance);
+            if (!string.IsNullOrWhiteSpace(imgPath))
+            {
+                _selectedParams = _selectedParams with { CustomImagePath = imgPath, EmojiGlyph = null };
+                CustomEmojiBox.Text = string.Empty;
+                SetOverlaySegment("photo");
+                UpdateCustomPhotoUi();
+                SchedulePreviewRender(immediate: true);
+            }
+        }
     }
 
     private void BuildSwatches()
@@ -362,21 +389,39 @@ public sealed partial class IconsPage : Page
 
     private void UpdateTargetHeaderUi(string? folderName, bool isSingleFolder)
     {
+        bool applyAll = ApplyToAllToggle.IsOn;
+
         if (isSingleFolder && !string.IsNullOrWhiteSpace(folderName))
         {
             EditingTargetLabel.Text = folderName;
             ClearTargetBtn.Visibility = Visibility.Visible;
-            PrimaryApplyBtn.Content = $"Apply to \"{folderName}\"";
             RestoreTargetBtn.Visibility = Visibility.Visible;
-            ApplyAllFoldersBtn.Visibility = Visibility.Collapsed;
         }
         else
         {
             EditingTargetLabel.Text = "New Folder Preset";
             ClearTargetBtn.Visibility = Visibility.Collapsed;
-            PrimaryApplyBtn.Content = "Add & Customize Folder…";
             RestoreTargetBtn.Visibility = Visibility.Collapsed;
-            ApplyAllFoldersBtn.Visibility = _services.Settings.Folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (applyAll)
+        {
+            PrimaryApplyBtn.Content = "Apply to All";
+            int fc = _services.Settings.Folders.Count;
+            int sc = Enum.GetValues<SystemIconTarget>().Length;
+            int ac = _services.Settings.EnableThirdPartyAppIconsBeta ? _services.Settings.AppShortcuts.Count : 0;
+            string appsPart = ac > 0 ? $" · {ac} app(s)" : "";
+            ActionScopeCaption.Text = $"Scope: All — updates global style, {fc} folder(s), {sc} system icons{appsPart}.";
+        }
+        else if (isSingleFolder && !string.IsNullOrWhiteSpace(folderName))
+        {
+            PrimaryApplyBtn.Content = $"Apply to \"{folderName}\"";
+            ActionScopeCaption.Text = $"Scope: Only \"{folderName}\" (other folders and system icons untouched).";
+        }
+        else
+        {
+            PrimaryApplyBtn.Content = "Apply to Folder…";
+            ActionScopeCaption.Text = "Scope: Single target — click Apply or Choose ▾ to pick a folder or app.";
         }
     }
 
@@ -579,8 +624,8 @@ public sealed partial class IconsPage : Page
         string accentHex = _services.CurrentAccentHex;
         string? editing = _editingFolderPath;
 
-        if (editing is null)
-            ApplyAllFoldersBtn.Visibility = snapshot.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (editing is null || ApplyToAllToggle.IsOn)
+            UpdateTargetHeaderUi(editing is null ? null : System.IO.Path.GetFileName(editing.TrimEnd('\\')), editing is not null);
         EmptyFoldersPanel.Visibility = snapshot.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         Task.Run(() =>
@@ -925,9 +970,36 @@ public sealed partial class IconsPage : Page
         _services.RaiseStatus("Refreshed Windows Explorer & Desktop.");
     }
 
+    private void OnApplyToAllToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_isReady || _suppressUiEvents) return;
+        _services.Settings.ApplyToAllMode = ApplyToAllToggle.IsOn;
+        _services.SaveSettingsQuiet();
+        string? name = _editingFolderPath is null ? null : System.IO.Path.GetFileName(_editingFolderPath.TrimEnd('\\'));
+        UpdateTargetHeaderUi(name, _editingFolderPath is not null);
+    }
+
     private async void OnPrimaryApplyClicked(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
+
+        if (ApplyToAllToggle.IsOn)
+        {
+            SetBusy(true);
+            try
+            {
+                var (fOk, sOk, aOk, fail) = await _services.ApplyStyleToEverythingAsync(
+                    _selectedColorHex, _selectedMaterial, _selectedParams, SyncAccentToggle.IsOn);
+                string appsMsg = aOk > 0 ? $", {aOk} app(s)" : "";
+                _services.RaiseStatus(fail == 0
+                    ? $"Applied to all: {fOk} folder(s), {sOk} system icon(s){appsMsg}."
+                    : $"Applied with {fail} error(s): {fOk} folder(s), {sOk} system icon(s){appsMsg}.");
+                RefreshFoldersListAsync();
+            }
+            finally { SetBusy(false); }
+            return;
+        }
+
         if (_editingFolderPath is not null)
         {
             SetBusy(true);
@@ -951,6 +1023,33 @@ public sealed partial class IconsPage : Page
         {
             await PickAndAddFolderAsync();
         }
+    }
+
+    private async void OnChooseFolderAndApplyClicked(object sender, RoutedEventArgs e)
+    {
+        if (!_isBusy) await PickAndAddFolderAsync();
+    }
+
+    private async void OnChooseAppAndApplyClicked(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || App.MainWindowInstance is null) return;
+        string? lnk = await FolderPickerHelper.PickShortcutAsync(App.MainWindowInstance);
+        if (string.IsNullOrWhiteSpace(lnk)) return;
+
+        SetBusy(true);
+        try
+        {
+            if (!_services.Settings.EnableThirdPartyAppIconsBeta)
+            {
+                _services.Settings.EnableThirdPartyAppIconsBeta = true;
+                _services.SaveSettingsQuiet();
+            }
+            var appParams = _selectedParams with { CustomImagePath = null };
+            var res = await _services.ApplyAppShortcutIconAsync(lnk, _selectedColorHex, _selectedMaterial, appParams);
+            _services.RaiseStatus(res.Message);
+            UpdateTargetHeaderUi(_editingFolderPath is null ? null : System.IO.Path.GetFileName(_editingFolderPath.TrimEnd('\\')), _editingFolderPath is not null);
+        }
+        finally { SetBusy(false); }
     }
 
     private async void OnAddAndApplyFolderClicked(object sender, RoutedEventArgs e)
@@ -1042,7 +1141,8 @@ public sealed partial class IconsPage : Page
     {
         _isBusy = busy;
         PrimaryApplyBtn.IsEnabled = !busy;
-        ApplyAllFoldersBtn.IsEnabled = !busy;
+        ApplyToAllToggle.IsEnabled = !busy;
+        ChooseTargetBtn.IsEnabled = !busy;
         RestoreTargetBtn.IsEnabled = !busy;
     }
 

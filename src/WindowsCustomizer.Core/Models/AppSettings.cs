@@ -24,6 +24,8 @@ public sealed class AppSettings
     public bool StartWithWindows { get; set; } = false;
     public bool MinimizeToTray { get; set; } = true;
     public bool EnableExplorerContextMenu { get; set; } = true;
+    public int ContextMenuSchemaVersion { get; set; } = 0;
+    public bool ApplyToAllMode { get; set; } = true;
     public string Language { get; set; } = "en-US";
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
     public AppBackdropPreference Backdrop { get; set; } = AppBackdropPreference.Mica;

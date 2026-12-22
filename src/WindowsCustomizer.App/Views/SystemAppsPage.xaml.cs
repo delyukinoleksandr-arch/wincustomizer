@@ -41,6 +41,34 @@ public sealed partial class SystemAppsPage : Page
 
         RefreshSystemIconsListAsync();
         if (betaOn) RefreshAppsListAsync(rescanDesktop: true);
+        ConsumePendingShortcutFromContextMenu();
+    }
+
+    public async void ConsumePendingShortcutFromContextMenu()
+    {
+        string? lnk = MainWindow.PendingShortcutToCustomize;
+        if (string.IsNullOrWhiteSpace(lnk) || !File.Exists(lnk)) return;
+        MainWindow.PendingShortcutToCustomize = null;
+
+        if (!_services.Settings.EnableThirdPartyAppIconsBeta)
+        {
+            _services.Settings.EnableThirdPartyAppIconsBeta = true;
+            _services.SaveSettingsQuiet();
+            _isReady = false;
+            EnableAppsBetaToggle.IsOn = true;
+            _isReady = true;
+            AppsBetaActionsPanel.Visibility = Visibility.Visible;
+        }
+
+        SetBusy(true);
+        try
+        {
+            var p = _services.Settings.GlobalParameters with { CustomImagePath = null };
+            var res = await _services.ApplyAppShortcutIconAsync(lnk, _services.EffectiveGlobalColorHex, _services.Settings.GlobalMaterial, p);
+            _services.RaiseStatus(res.Message);
+            RefreshAppsListAsync(rescanDesktop: true);
+        }
+        finally { SetBusy(false); }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -281,6 +309,15 @@ public sealed partial class SystemAppsPage : Page
         SetBusy(true);
         try
         {
+            if (!_services.Settings.EnableThirdPartyAppIconsBeta)
+            {
+                _services.Settings.EnableThirdPartyAppIconsBeta = true;
+                _services.SaveSettingsQuiet();
+                _isReady = false;
+                EnableAppsBetaToggle.IsOn = true;
+                _isReady = true;
+                AppsBetaActionsPanel.Visibility = Visibility.Visible;
+            }
             var p = _services.Settings.GlobalParameters with { CustomImagePath = null };
             var res = await _services.ApplyAppShortcutIconAsync(lnk, _services.EffectiveGlobalColorHex, _services.Settings.GlobalMaterial, p);
             _services.RaiseStatus(res.Message);

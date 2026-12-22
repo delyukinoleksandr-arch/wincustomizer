@@ -67,10 +67,14 @@
 
                     <Border Style="{StaticResource SurfaceCardStyle}" Padding="20">
                         <StackPanel Spacing="14">
-                            <Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <Ellipse x:Name="TargetDot" Width="8" Height="8" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                                    <TextBlock x:Name="EditingTargetLabel" Text="New Folder Default" FontSize="13" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="EditingTargetLabel" Text="New Folder Preset" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <Button
                                         x:Name="ClearTargetBtn"
                                         Content="✕"
@@ -86,6 +90,7 @@
                                 </StackPanel>
 
                                 <Border
+                                    Grid.Column="1"
                                     HorizontalAlignment="Right"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -131,41 +136,85 @@
                                 </Grid>
                             </Border>
 
-                            <!-- Explicit Scoped Action Bar -->
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <!-- Unified macOS Action Bar: Apply + Apply to all toggle + Choose ▾ -->
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                <Button
-                                    x:Name="PrimaryApplyBtn"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    Content="Add &amp; Customize Folder…"
-                                    HorizontalAlignment="Stretch"
-                                    CornerRadius="8"
-                                    Padding="0,9"
-                                    Click="OnPrimaryApplyClicked" />
+                                    <Button
+                                        x:Name="PrimaryApplyBtn"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Content="Apply to All"
+                                        HorizontalAlignment="Stretch"
+                                        CornerRadius="8"
+                                        Padding="14,9"
+                                        Click="OnPrimaryApplyClicked" />
 
-                                <Button
-                                    x:Name="ApplyAllFoldersBtn"
-                                    Grid.Column="1"
-                                    Content="Apply to My Folders"
-                                    CornerRadius="8"
-                                    Padding="12,9"
-                                    ToolTipService.ToolTip="Applies this style to all folders in your list below (never touches system icons)"
-                                    Click="OnApplyAllFoldersOnlyClicked" />
+                                    <Border
+                                        Grid.Column="1"
+                                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10,0"
+                                        VerticalAlignment="Stretch">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <TextBlock Text="Apply to all" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                            <ToggleSwitch x:Name="ApplyToAllToggle" OnContent="" OffContent="" MinWidth="0" Margin="0,0,-8,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Border>
 
-                                <Button
-                                    x:Name="RestoreTargetBtn"
-                                    Grid.Column="2"
-                                    Content="Revert"
-                                    CornerRadius="8"
-                                    Padding="12,9"
-                                    Visibility="Collapsed"
-                                    Click="OnRevertTargetClicked" />
-                            </Grid>
+                                    <DropDownButton
+                                        x:Name="ChooseTargetBtn"
+                                        Grid.Column="2"
+                                        Content="Choose"
+                                        CornerRadius="8"
+                                        Padding="12,9"
+                                        ToolTipService.ToolTip="Pick any folder, app shortcut, or photo to apply this exact design">
+                                        <DropDownButton.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuFlyoutItem Text="Choose Folder…" Click="OnChooseFolderAndApplyClicked">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE8B7;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem Text="Choose App (.lnk)…" Click="OnChooseAppAndApplyClicked">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE7F4;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutSeparator />
+                                                <MenuFlyoutItem Text="Choose Photo…" Click="OnChooseCustomPhotoClicked">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xEB9F;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                            </MenuFlyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+
+                                    <Button
+                                        x:Name="RestoreTargetBtn"
+                                        Grid.Column="3"
+                                        Content="Revert"
+                                        CornerRadius="8"
+                                        Padding="12,9"
+                                        Visibility="Collapsed"
+                                        Click="OnRevertTargetClicked" />
+                                </Grid>
+
+                                <TextBlock
+                                    x:Name="ActionScopeCaption"
+                                    Text="Scope: All — updates global style, customized folders, and system icons."
+                                    FontSize="11.5"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 
@@ -197,9 +246,13 @@
 
                         <!-- 1. Color -->
                         <StackPanel Spacing="10">
-                            <Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="Color" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <TextBlock Text="Accent Sync" FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <ToggleSwitch x:Name="SyncAccentToggle" OnContent="" OffContent="" MinWidth="0" />
                                 </StackPanel>
@@ -257,9 +310,13 @@
 
                         <!-- 2. Style -->
                         <StackPanel Spacing="10">
-                            <Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="Style" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <TextBlock x:Name="SelectedMaterialDesc" Text="Liquid Glass" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <TextBlock x:Name="SelectedMaterialDesc" Grid.Column="1" Text="Liquid Glass" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                             </Grid>
                             <GridView x:Name="MaterialGrid" SelectionMode="Single" IsItemClickEnabled="False">
                                 <GridView.ItemsPanel>
@@ -273,21 +330,30 @@
                         <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
                         <!-- 3. Files inside toggle -->
-                        <Grid>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
                                 <TextBlock Text="Show Files Inside" FontSize="13.5" FontWeight="SemiBold" />
-                                <TextBlock Text="Clean white sheet peeking from the folder" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="Clean white sheet peeking from the folder" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
-                            <ToggleSwitch x:Name="FilesInsideToggle" HorizontalAlignment="Right" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" />
+                            <ToggleSwitch x:Name="FilesInsideToggle" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0" />
                         </Grid>
 
                         <Rectangle Height="1" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
                         <!-- 4. Symbol or Photo -->
                         <StackPanel Spacing="10">
-                            <Grid>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <TextBlock Text="Symbol or Photo" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <Border
+                                    Grid.Column="1"
                                     HorizontalAlignment="Right"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"

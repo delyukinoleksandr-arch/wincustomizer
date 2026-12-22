@@ -15,6 +15,32 @@ public sealed partial class SettingsPage : Page
         _services = App.Services;
         InitializeComponent();
         Loaded += OnLoaded;
+        SizeChanged += OnPageSizeChanged;
+    }
+
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 640;
+        if (narrow)
+        {
+            BackupBtnCol.Width = new GridLength(0);
+            Grid.SetColumn(BackupActionsPanel, 0);
+            Grid.SetRow(BackupActionsPanel, 1);
+
+            ResetBtnCol.Width = new GridLength(0);
+            Grid.SetColumn(ResetActionsPanel, 0);
+            Grid.SetRow(ResetActionsPanel, 1);
+        }
+        else
+        {
+            BackupBtnCol.Width = GridLength.Auto;
+            Grid.SetColumn(BackupActionsPanel, 1);
+            Grid.SetRow(BackupActionsPanel, 0);
+
+            ResetBtnCol.Width = GridLength.Auto;
+            Grid.SetColumn(ResetActionsPanel, 1);
+            Grid.SetRow(ResetActionsPanel, 0);
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -59,9 +85,13 @@ public sealed partial class SettingsPage : Page
         if (_loading) return;
         bool ok = ContextMenuManager.SetEnabled(ContextMenuToggle.IsOn);
         _services.Settings.EnableExplorerContextMenu = ContextMenuToggle.IsOn && ok;
+        if (ok && ContextMenuToggle.IsOn)
+            _services.Settings.ContextMenuSchemaVersion = ContextMenuManager.CurrentSchemaVersion;
         _services.SaveSettings();
         _services.RaiseStatus(ok
-            ? (ContextMenuToggle.IsOn ? "Added right-click \"Customize with Windows Customizer…\" to Explorer." : "Removed Explorer right-click menu entry.")
+            ? (ContextMenuToggle.IsOn
+                ? "Added cascading \"Windows Customizer ▸\" menu (Win11: Right-click → Show more options)."
+                : "Removed Explorer right-click menu entry.")
             : "Could not update Explorer context menu.");
     }
 

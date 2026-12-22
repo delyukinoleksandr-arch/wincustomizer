@@ -147,7 +147,7 @@
                             <FontIcon Glyph="&#xE895;" FontSize="15" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <TextBlock Text="STATUS &amp; VERSION" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock x:Name="VersionText" Text="v0.3.0" FontSize="26" FontWeight="SemiBold" />
+                        <TextBlock x:Name="VersionText" Text="v0.4.0" FontSize="26" FontWeight="SemiBold" />
                         <TextBlock x:Name="UpdateSummaryText" Text="Up to date · Check GitHub Releases" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>

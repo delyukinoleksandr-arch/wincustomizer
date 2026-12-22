@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.3.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.4.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -110,10 +110,15 @@
             <!-- Release Notes / Changelog -->
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="20">
                 <StackPanel Spacing="12">
-                    <Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Text="WHAT'S NEW" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
                         <Button
                             x:Name="OpenReleasePageButton"
+                            Grid.Column="1"
                             Content="View on GitHub"
                             HorizontalAlignment="Right"
                             CornerRadius="7"
@@ -124,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.3.0 — macOS System Settings Architecture&#x0a;• Reorganized app into clean dedicated sections: Home, Folders, System &amp; Apps, Appearance, Fonts, Updates, and Settings&#x0a;• Appearance now mirrors macOS Tahoe: Theme, Window Material, live Icon &amp; Folder Style tiles, Folder Color circles &amp; Accent Sync&#x0a;• Dedicated Fonts section with live Desktop preview, font family, size &amp; drop shadow controls&#x0a;• Dedicated System &amp; Apps section with ZIP, Recycle Bin, Word, This PC, Network &amp; optional Apps (Beta)&#x0a;• Folders page edits strictly the folder you pick — never silently overwriting unrelated icons&#x0a;• Updates page now gives clear optional choices: Install Update, Skip Version, or Check Automatically toggle"
+                        Text="v0.4.0 — Unified Apply-to-All, Choose Workflow, Cascading Right-Click Menu &amp; Settings Fix&#x0a;• Unified &quot;Apply&quot; + &quot;Apply to all&quot; toggle on both Folders and Appearance pages for clear, consistent control&#x0a;• New &quot;Choose ▾&quot; menu lets you design any look first, then apply it directly to a Folder, App (.lnk), or Photo&#x0a;• Upgraded Explorer right-click menu to a cascading &quot;Windows Customizer ▸&quot; submenu (Colors, Styles, Symbols, Photo, Restore) for folders and app shortcuts&#x0a;• Headless quick right-click actions apply immediately without flashing extra windows&#x0a;• Fixed Settings page layout alignment and added responsive narrow-window wrapping across all pages"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

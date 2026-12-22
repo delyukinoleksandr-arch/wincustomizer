@@ -26,18 +26,48 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         string[] cmdArgs = Environment.GetCommandLineArgs();
-        string? customizeFolderArg = ExtractCustomizeFolderArg(cmdArgs);
+        var (mode, arg1, arg2) = ParseCommandLine(cmdArgs);
+        bool isHeadlessQuick = mode is "QUICK_COLOR" or "QUICK_MATERIAL" or "QUICK_EMOJI" or "QUICK_RESTORE"
+            or "QUICK_SHORTCUT_APPLY" or "QUICK_SHORTCUT_RESTORE";
 
-        // Guard against multiple background instances — forward right-click folder path over Named Pipe!
+        string ipcPayload = mode switch
+        {
+            "SHOW" => "SHOW",
+            "CUSTOMIZE_FOLDER" => $"CUSTOMIZE:{arg1}",
+            "CUSTOMIZE_SHORTCUT" => $"CUSTOMIZE_SHORTCUT:{arg1}",
+            "QUICK_PHOTO" => $"QUICK_PHOTO:{arg1}",
+            "QUICK_COLOR" => $"QUICK_COLOR:{arg1}|{arg2}",
+            "QUICK_MATERIAL" => $"QUICK_MATERIAL:{arg1}|{arg2}",
+            "QUICK_EMOJI" => $"QUICK_EMOJI:{arg1}|{arg2}",
+            "QUICK_RESTORE" => $"QUICK_RESTORE:{arg1}",
+            "QUICK_SHORTCUT_APPLY" => $"QUICK_SHORTCUT_APPLY:{arg1}",
+            "QUICK_SHORTCUT_RESTORE" => $"QUICK_SHORTCUT_RESTORE:{arg1}",
+            _ => "SHOW"
+        };
+
+        // Guard against multiple background instances — forward right-click command over Named Pipe!
         _singleInstanceMutex = new Mutex(true, "Local\\WindowsCustomizer_SingleInstance", out bool isFirstInstance);
         if (!isFirstInstance)
         {
-            SendIpcCommand(string.IsNullOrWhiteSpace(customizeFolderArg) ? "SHOW" : $"CUSTOMIZE:{customizeFolderArg}");
+            SendIpcCommand(ipcPayload);
             Exit();
             return;
         }
 
         Services = new AppServices();
+
+        // Execute headless Explorer right-click quick actions immediately without flashing the UI window
+        if (isHeadlessQuick)
+        {
+            ExecuteQuickCommand(ipcPayload, Services);
+            Services.Dispose();
+            _singleInstanceMutex.ReleaseMutex();
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+            Exit();
+            return;
+        }
+
         bool startInBackground = cmdArgs
             .Any(a => string.Equals(a, "--background", StringComparison.OrdinalIgnoreCase));
 
@@ -53,10 +83,20 @@ public partial class App : Application
 
         StartIpcServer();
 
-        if (!string.IsNullOrWhiteSpace(customizeFolderArg))
+        if (mode == "CUSTOMIZE_FOLDER" && !string.IsNullOrWhiteSpace(arg1))
         {
             _window.Activate();
-            _window.DispatcherQueue.TryEnqueue(() => _window.OpenQuickCustomizeFolder(customizeFolderArg));
+            _window.DispatcherQueue.TryEnqueue(() => _window.OpenQuickCustomizeFolder(arg1));
+        }
+        else if (mode == "QUICK_PHOTO" && !string.IsNullOrWhiteSpace(arg1))
+        {
+            _window.Activate();
+            _window.DispatcherQueue.TryEnqueue(() => _window.OpenQuickPhotoFolder(arg1));
+        }
+        else if (mode == "CUSTOMIZE_SHORTCUT" && !string.IsNullOrWhiteSpace(arg1))
+        {
+            _window.Activate();
+            _window.DispatcherQueue.TryEnqueue(() => _window.OpenQuickCustomizeShortcut(arg1));
         }
         else if (!startInBackground)
         {
@@ -64,16 +104,85 @@ public partial class App : Application
         }
     }
 
-    private static string? ExtractCustomizeFolderArg(string[] args)
+    private static (string Mode, string Arg1, string Arg2) ParseCommandLine(string[] args)
     {
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = 1; i < args.Length; i++)
         {
-            if (string.Equals(args[i], "--customize-folder", StringComparison.OrdinalIgnoreCase))
+            string flag = args[i];
+            if (string.Equals(flag, "--customize-folder", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("CUSTOMIZE_FOLDER", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--customize-shortcut", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("CUSTOMIZE_SHORTCUT", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--quick-photo", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("QUICK_PHOTO", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--quick-restore", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("QUICK_RESTORE", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--quick-shortcut-apply", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("QUICK_SHORTCUT_APPLY", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--quick-shortcut-restore", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                return ("QUICK_SHORTCUT_RESTORE", Clean(args[i + 1]), "");
+            if (string.Equals(flag, "--quick-color", StringComparison.OrdinalIgnoreCase) && i + 2 < args.Length)
+                return ("QUICK_COLOR", Clean(args[i + 1]), Clean(args[i + 2]));
+            if (string.Equals(flag, "--quick-material", StringComparison.OrdinalIgnoreCase) && i + 2 < args.Length)
+                return ("QUICK_MATERIAL", Clean(args[i + 1]), Clean(args[i + 2]));
+            if (string.Equals(flag, "--quick-emoji", StringComparison.OrdinalIgnoreCase) && i + 2 < args.Length)
+                return ("QUICK_EMOJI", Clean(args[i + 1]), Clean(args[i + 2]));
+        }
+        return ("SHOW", "", "");
+
+        static string Clean(string s) => s.Trim().Trim('"');
+    }
+
+    private static void ExecuteQuickCommand(string line, AppServices services)
+    {
+        try
+        {
+            if (line.StartsWith("QUICK_COLOR:", StringComparison.Ordinal))
             {
-                return args[i + 1].Trim().Trim('"');
+                var parts = line["QUICK_COLOR:".Length..].Split('|', 2);
+                if (parts.Length == 2)
+                {
+                    var res = services.QuickSetFolderColor(parts[1], parts[0]);
+                    services.RaiseStatus(res.Message);
+                }
+            }
+            else if (line.StartsWith("QUICK_MATERIAL:", StringComparison.Ordinal))
+            {
+                var parts = line["QUICK_MATERIAL:".Length..].Split('|', 2);
+                if (parts.Length == 2 && Enum.TryParse<FolderMaterial>(parts[0], true, out var mat))
+                {
+                    var res = services.QuickSetFolderMaterial(parts[1], mat);
+                    services.RaiseStatus(res.Message);
+                }
+            }
+            else if (line.StartsWith("QUICK_EMOJI:", StringComparison.Ordinal))
+            {
+                var parts = line["QUICK_EMOJI:".Length..].Split('|', 2);
+                if (parts.Length == 2)
+                {
+                    var res = services.QuickSetFolderEmoji(parts[1], parts[0]);
+                    services.RaiseStatus(res.Message);
+                }
+            }
+            else if (line.StartsWith("QUICK_RESTORE:", StringComparison.Ordinal))
+            {
+                var res = services.RestoreFolder(line["QUICK_RESTORE:".Length..].Trim());
+                services.RaiseStatus(res.Message);
+            }
+            else if (line.StartsWith("QUICK_SHORTCUT_APPLY:", StringComparison.Ordinal))
+            {
+                string lnk = line["QUICK_SHORTCUT_APPLY:".Length..].Trim();
+                var p = services.Settings.GlobalParameters with { CustomImagePath = null };
+                var res = services.ApplyAppShortcutIcon(lnk, services.EffectiveGlobalColorHex, services.Settings.GlobalMaterial, p);
+                services.RaiseStatus(res.Message);
+            }
+            else if (line.StartsWith("QUICK_SHORTCUT_RESTORE:", StringComparison.Ordinal))
+            {
+                var res = services.RestoreAppShortcutIcon(line["QUICK_SHORTCUT_RESTORE:".Length..].Trim());
+                services.RaiseStatus(res.Message);
             }
         }
-        return null;
+        catch { }
     }
 
     private void StartIpcServer()
@@ -92,13 +201,31 @@ public partial class App : Application
                     string? line = await reader.ReadLineAsync(token);
                     if (string.IsNullOrWhiteSpace(line)) continue;
 
+                    if (line.StartsWith("QUICK_COLOR:", StringComparison.Ordinal)
+                        || line.StartsWith("QUICK_MATERIAL:", StringComparison.Ordinal)
+                        || line.StartsWith("QUICK_EMOJI:", StringComparison.Ordinal)
+                        || line.StartsWith("QUICK_RESTORE:", StringComparison.Ordinal)
+                        || line.StartsWith("QUICK_SHORTCUT_APPLY:", StringComparison.Ordinal)
+                        || line.StartsWith("QUICK_SHORTCUT_RESTORE:", StringComparison.Ordinal))
+                    {
+                        ExecuteQuickCommand(line, Services);
+                        continue;
+                    }
+
                     _window?.DispatcherQueue.TryEnqueue(() =>
                     {
                         ShowMainWindow();
                         if (line.StartsWith("CUSTOMIZE:", StringComparison.Ordinal))
                         {
-                            string path = line["CUSTOMIZE:".Length..].Trim();
-                            _window?.OpenQuickCustomizeFolder(path);
+                            _window?.OpenQuickCustomizeFolder(line["CUSTOMIZE:".Length..].Trim());
+                        }
+                        else if (line.StartsWith("QUICK_PHOTO:", StringComparison.Ordinal))
+                        {
+                            _window?.OpenQuickPhotoFolder(line["QUICK_PHOTO:".Length..].Trim());
+                        }
+                        else if (line.StartsWith("CUSTOMIZE_SHORTCUT:", StringComparison.Ordinal))
+                        {
+                            _window?.OpenQuickCustomizeShortcut(line["CUSTOMIZE_SHORTCUT:".Length..].Trim());
                         }
                     });
                 }
@@ -113,7 +240,7 @@ public partial class App : Application
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-            client.Connect(1200);
+            client.Connect(1500);
             using var writer = new StreamWriter(client) { AutoFlush = true };
             writer.WriteLine(command);
         }

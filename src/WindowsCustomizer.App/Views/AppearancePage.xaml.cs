@@ -47,6 +47,7 @@ public sealed partial class AppearancePage : Page
         SelectByTag(ThemeCombo, _services.Settings.Theme.ToString());
         SelectByTag(BackdropCombo, _services.Settings.Backdrop.ToString());
         GlobalSyncToggle.IsOn = _services.Settings.SyncWithWindowsAccent;
+        ApplyToAllToggle.IsOn = _services.Settings.ApplyToAllMode;
         SystemAccentCaption.Text = $"System accent: {_services.CurrentAccentHex.ToUpperInvariant()}";
 
         foreach (var obj in DefaultStyleGrid.Items)
@@ -59,6 +60,7 @@ public sealed partial class AppearancePage : Page
         }
         _loading = false;
 
+        UpdateScopeText();
         HighlightColorCircle();
         RenderStyleThumbnailsAsync();
     }
@@ -218,6 +220,62 @@ public sealed partial class AppearancePage : Page
             _services.Settings.GlobalMaterial = mat;
             _services.Settings.GlobalParameters = MaterialParameters.DefaultFor(mat);
             _services.SaveSettings();
+        }
+    }
+
+    private void UpdateScopeText()
+    {
+        bool all = ApplyToAllToggle.IsOn;
+        ApplyAppearanceBtn.Content = all ? "Apply to All" : "Save Default";
+        if (all)
+        {
+            int fc = _services.Settings.Folders.Count;
+            int sc = Enum.GetValues<SystemIconTarget>().Length;
+            int ac = _services.Settings.EnableThirdPartyAppIconsBeta ? _services.Settings.AppShortcuts.Count : 0;
+            string extra = ac > 0 ? $", and {ac} app(s)" : "";
+            AppearanceScopeText.Text = $"Scope: All — updates {fc} folder(s), {sc} system icons{extra}.";
+        }
+        else
+        {
+            AppearanceScopeText.Text = "Scope: Default only — does not change existing customized icons.";
+        }
+    }
+
+    private void OnApplyToAllToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _services.Settings.ApplyToAllMode = ApplyToAllToggle.IsOn;
+        _services.SaveSettingsQuiet();
+        UpdateScopeText();
+    }
+
+    private async void OnApplyAppearanceClicked(object sender, RoutedEventArgs e)
+    {
+        ApplyAppearanceBtn.IsEnabled = false;
+        try
+        {
+            if (ApplyToAllToggle.IsOn)
+            {
+                var (fOk, sOk, aOk, fail) = await _services.ApplyStyleToEverythingAsync(
+                    _services.EffectiveGlobalColorHex,
+                    _services.Settings.GlobalMaterial,
+                    _services.Settings.GlobalParameters,
+                    _services.Settings.SyncWithWindowsAccent);
+                string appsMsg = aOk > 0 ? $", {aOk} app(s)" : "";
+                _services.RaiseStatus(fail == 0
+                    ? $"Applied to all: {fOk} folder(s), {sOk} system icon(s){appsMsg}."
+                    : $"Applied with {fail} error(s): {fOk} folder(s), {sOk} system icon(s){appsMsg}.");
+                UpdateScopeText();
+            }
+            else
+            {
+                _services.SaveSettings();
+                _services.RaiseStatus("Saved default style for new folders and system icons.");
+            }
+        }
+        finally
+        {
+            ApplyAppearanceBtn.IsEnabled = true;
         }
     }
 }
