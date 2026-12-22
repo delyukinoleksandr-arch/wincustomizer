@@ -30,6 +30,7 @@ public sealed partial class MainWindow : Window
 
         _appWindow.Resize(new SizeInt32(1240, 820));
         Title = "Windows Customizer";
+        TitleVersionText.Text = $"v{WindowsCustomizer.Core.Updates.GitHubUpdateManager.CurrentAppVersion}";
 
         try
         {

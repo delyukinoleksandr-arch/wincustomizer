@@ -1,0 +1,69 @@
+name: Build and Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version tag
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $clean = $tag.TrimStart('v', 'V')
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$clean" >> $env:GITHUB_OUTPUT
+          Write-Host "Building release $tag (version $clean)"
+
+      - name: Publish Release (win-x64 self-contained)
+        shell: pwsh
+        run: |
+          dotnet publish src\WindowsCustomizer.App\WindowsCustomizer.App.csproj `
+            -c Release -p:Platform=x64 -r win-x64 -p:Version=${{ steps.ver.outputs.version }} `
+            -o publish\WindowsCustomizer
+
+      - name: Package ZIP and compute SHA-256
+        id: pkg
+        shell: pwsh
+        run: |
+          $zipName = "WindowsCustomizer-${{ steps.ver.outputs.tag }}-win-x64.zip"
+          Compress-Archive -Path "publish\WindowsCustomizer\*" -DestinationPath $zipName -CompressionLevel Optimal
+          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$zipName.sha256" -Value "$hash  $zipName" -Encoding ASCII
+          "zip=$zipName" >> $env:GITHUB_OUTPUT
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
+          Write-Host "SHA-256: $hash"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Windows Customizer ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            ${{ steps.pkg.outputs.zip }}
+            ${{ steps.pkg.outputs.zip }}.sha256

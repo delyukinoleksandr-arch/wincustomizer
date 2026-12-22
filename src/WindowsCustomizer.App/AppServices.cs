@@ -70,6 +70,30 @@ public sealed class AppServices : IDisposable
 
         AccentService.AccentColorChanged += OnSystemAccentChanged;
         AccentService.StartListening();
+
+        if (Settings.CheckUpdatesOnStartup)
+        {
+            _ = CheckUpdatesSilentlyAsync();
+        }
+    }
+
+    private async Task CheckUpdatesSilentlyAsync()
+    {
+        try
+        {
+            await Task.Delay(2500);
+            string repo = string.IsNullOrWhiteSpace(Settings.GitHubRepository)
+                ? GitHubUpdateManager.DefaultRepository
+                : Settings.GitHubRepository.Trim();
+            var info = await UpdateManager.CheckForUpdatesAsync(repo);
+            LastUpdateInfo = info;
+            if (info.IsUpdateAvailable)
+            {
+                StatusNotification?.Invoke(this, $"New update available: v{info.LatestVersion}. Open Updates to download.");
+            }
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch { }
     }
 
     public string EffectiveGlobalColorHex =>

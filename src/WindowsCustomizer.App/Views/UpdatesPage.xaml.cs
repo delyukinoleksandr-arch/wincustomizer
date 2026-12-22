@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsCustomizer.Core.Updates;
@@ -15,25 +16,26 @@ public sealed partial class UpdatesPage : Page
         Loaded += OnLoaded;
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         InstalledVersionText.Text = $"Installed: v{GitHubUpdateManager.CurrentAppVersion}";
-        RepoBox.Text = _services.Settings.GitHubRepository;
 
         if (_services.LastUpdateInfo is not null)
         {
             ApplyUpdateInfo(_services.LastUpdateInfo);
         }
-    }
-
-    private void OnSaveRepoClicked(object sender, RoutedEventArgs e)
-    {
-        _services.Settings.GitHubRepository = RepoBox.Text.Trim();
-        _services.SaveSettings();
-        _services.RaiseStatus("Saved GitHub repository source.");
+        else
+        {
+            await CheckNowAsync();
+        }
     }
 
     private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
+    {
+        await CheckNowAsync();
+    }
+
+    private async Task CheckNowAsync()
     {
         CheckButton.IsEnabled = false;
         CheckSpinner.Visibility = Visibility.Visible;
@@ -42,9 +44,9 @@ public sealed partial class UpdatesPage : Page
 
         try
         {
-            string repo = RepoBox.Text.Trim();
-            _services.Settings.GitHubRepository = repo;
-            _services.SaveSettings();
+            string repo = string.IsNullOrWhiteSpace(_services.Settings.GitHubRepository)
+                ? GitHubUpdateManager.DefaultRepository
+                : _services.Settings.GitHubRepository.Trim();
 
             var info = await _services.UpdateManager.CheckForUpdatesAsync(repo);
             _services.LastUpdateInfo = info;
@@ -65,6 +67,10 @@ public sealed partial class UpdatesPage : Page
             : "Latest available: Unavailable";
         StatusMessageText.Text = info.StatusMessage;
 
+        OpenReleasePageButton.Visibility = string.IsNullOrWhiteSpace(info.ReleasePageUrl)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
         if (info.IsUpdateAvailable)
         {
             StatusBadgeText.Text = "Update available";
@@ -79,7 +85,7 @@ public sealed partial class UpdatesPage : Page
         }
         else
         {
-            StatusBadgeText.Text = "No release found";
+            StatusBadgeText.Text = "Check failed";
             DownloadVerifyButton.Visibility = Visibility.Collapsed;
         }
 
@@ -87,6 +93,17 @@ public sealed partial class UpdatesPage : Page
         {
             ReleaseNotesText.Text = info.ReleaseNotes;
         }
+    }
+
+    private void OnOpenReleasePageClicked(object sender, RoutedEventArgs e)
+    {
+        string? url = _services.LastUpdateInfo?.ReleasePageUrl;
+        if (string.IsNullOrWhiteSpace(url)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private async void OnDownloadClicked(object sender, RoutedEventArgs e)
@@ -105,6 +122,11 @@ public sealed partial class UpdatesPage : Page
             if (verified && !string.IsNullOrEmpty(filePath))
             {
                 StatusBadgeText.Text = "Verified";
+                try
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
+                }
+                catch { }
             }
         }
         finally
