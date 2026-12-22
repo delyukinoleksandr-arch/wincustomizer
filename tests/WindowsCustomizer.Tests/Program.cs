@@ -136,6 +136,11 @@ internal static class Program
         File.WriteAllBytes(filledSheetPath, IcoEncoder.EncodePng(filledSheet));
         Console.WriteLine($"[PASS] Saved extended showcase sheet: {filledSheetPath}");
 
+        var auditSheet = BuildSystemIconsAuditSheet(sysMgr);
+        string auditPath = Path.Combine(outDir, "audit_all_system_icons.png");
+        File.WriteAllBytes(auditPath, IcoEncoder.EncodePng(auditSheet));
+        Console.WriteLine($"[PASS] Saved system icons audit sheet: {auditPath}");
+
         // 8. Generate minimalist premium AppIcon.ico & AppIcon.png for Windows Customizer!
         if (args.Length > 1)
         {
@@ -278,6 +283,65 @@ internal static class Program
         BlitOver(bgra, w, h, sysMgr.RenderPreview(SystemIconTarget.RecycleBinEmpty, hex, FolderMaterial.LiquidGlass, 184), 18 + 1 * cell, 18 + cell);
         BlitOver(bgra, w, h, sysMgr.RenderPreview(SystemIconTarget.RecycleBinFull, hex, FolderMaterial.LiquidGlass, 184), 18 + 2 * cell, 18 + cell);
         BlitOver(bgra, w, h, sysMgr.RenderPreview(SystemIconTarget.ThisPc, hex, FolderMaterial.LiquidGlass, 184), 18 + 3 * cell, 18 + cell);
+
+        return new RawImage(w, h, bgra);
+    }
+
+    private static RawImage BuildSystemIconsAuditSheet(SystemIconManager sysMgr)
+    {
+        var targets = new[]
+        {
+            SystemIconTarget.ZipArchive,
+            SystemIconTarget.WordDocument,
+            SystemIconTarget.RecycleBinEmpty,
+            SystemIconTarget.RecycleBinFull,
+            SystemIconTarget.ThisPc,
+            SystemIconTarget.Network
+        };
+        const int cell = 190;
+        int w = targets.Length * cell;
+        int h = 3 * cell;
+        byte[] bgra = new byte[w * h * 4];
+
+        for (int y = 0; y < h; y++)
+        {
+            int rowIdx = y / cell;
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                if (rowIdx == 0)
+                {
+                    // Soft light gray (Row 1: Original)
+                    bgra[i] = 246; bgra[i + 1] = 244; bgra[i + 2] = 242; bgra[i + 3] = 255;
+                }
+                else if (rowIdx == 1)
+                {
+                    // Patterned wallpaper wave (Row 2: LiquidGlass Blue)
+                    float nx = (float)x / w;
+                    float ny = (float)(y - cell) / cell;
+                    float wave1 = MathF.Exp(-MathF.Pow((ny - (0.32f + 0.18f * MathF.Sin(nx * 13f))) / 0.17f, 2f));
+                    float wave2 = MathF.Exp(-MathF.Pow((ny - (0.72f + 0.16f * MathF.Cos(nx * 11f))) / 0.17f, 2f));
+                    float grid = ((x % 22) == 0 || (y % 22) == 0) ? 0.13f : 0f;
+                    bgra[i] = (byte)Math.Clamp((int)((0.20f + wave1 * 0.65f + wave2 * 0.72f + grid) * 255f), 0, 255);
+                    bgra[i + 1] = (byte)Math.Clamp((int)((0.10f + wave1 * 0.24f + wave2 * 0.76f + grid) * 255f), 0, 255);
+                    bgra[i + 2] = (byte)Math.Clamp((int)((0.09f + wave1 * 0.88f + wave2 * 0.18f + grid) * 255f), 0, 255);
+                    bgra[i + 3] = 255;
+                }
+                else
+                {
+                    // Crisp white/light Explorer window (Row 3: LiquidGlass Purple)
+                    bgra[i] = 250; bgra[i + 1] = 248; bgra[i + 2] = 246; bgra[i + 3] = 255;
+                }
+            }
+        }
+
+        for (int c = 0; c < targets.Length; c++)
+        {
+            var t = targets[c];
+            BlitOver(bgra, w, h, sysMgr.RenderPreview(t, "#0A84FF", FolderMaterial.Original, 152), c * cell + 19, 19);
+            BlitOver(bgra, w, h, sysMgr.RenderPreview(t, "#0A84FF", FolderMaterial.LiquidGlass, 152), c * cell + 19, cell + 19);
+            BlitOver(bgra, w, h, sysMgr.RenderPreview(t, "#9333EA", FolderMaterial.LiquidGlass, 152), c * cell + 19, 2 * cell + 19);
+        }
 
         return new RawImage(w, h, bgra);
     }

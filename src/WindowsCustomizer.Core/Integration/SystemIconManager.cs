@@ -113,7 +113,15 @@ public sealed class SystemIconManager
         }
 
         RawImage baseImg = GetBaseIcon(target);
-        return _universalRenderer.RenderStylized(baseImg, colorHex, material, parameters, preserveMetallicNeutralDetails: false);
+        IconRenderStyleHint hint = target switch
+        {
+            SystemIconTarget.WordDocument => IconRenderStyleHint.DocumentBadge,
+            SystemIconTarget.RecycleBinEmpty or SystemIconTarget.RecycleBinFull => IconRenderStyleHint.GlassVessel,
+            SystemIconTarget.ThisPc => IconRenderStyleHint.DeviceScreen,
+            SystemIconTarget.Network => IconRenderStyleHint.DeviceWithGlobe,
+            _ => IconRenderStyleHint.Generic
+        };
+        return _universalRenderer.RenderStylized(baseImg, colorHex, material, parameters, preserveMetallicNeutralDetails: false, styleHint: hint);
     }
 
     private RawImage? GetZipperOverlay256()
@@ -338,6 +346,14 @@ public sealed class SystemIconManager
 
     private static string ResolveWordProgId()
     {
+        // Always inspect HKLM first so our own per-user HKCU customization never interferes!
+        try
+        {
+            using var hklm = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Classes\.docx");
+            if (hklm?.GetValue(string.Empty) is string progId && !string.IsNullOrWhiteSpace(progId))
+                return progId;
+        }
+        catch { }
         try
         {
             using var k = Registry.ClassesRoot.OpenSubKey(".docx");
@@ -353,11 +369,16 @@ public sealed class SystemIconManager
         try
         {
             string progId = ResolveWordProgId();
-            using var k = Registry.ClassesRoot.OpenSubKey($@"{progId}\DefaultIcon");
+            // CRITICAL: Read the TRUE original Word icon from HKLM — NOT ClassesRoot!
+            // ClassesRoot merges HKCU over HKLM, which would recursively re-extract our own
+            // already-transparent customized Word ICO on subsequent restarts/recolors!
+            using var k = Registry.LocalMachine.OpenSubKey($@"SOFTWARE\Classes\{progId}\DefaultIcon");
             if (k?.GetValue(string.Empty) is not string raw || string.IsNullOrWhiteSpace(raw)) return null;
 
             string[] parts = raw.Split(',');
             string file = parts[0].Trim().Trim('"');
+            if (file.Contains("WindowsCustomizer", StringComparison.OrdinalIgnoreCase)) return null;
+
             int index = parts.Length > 1 && int.TryParse(parts[1].Trim(), out int idx) ? idx : 0;
             bool byId = index < 0;
             return IconResourceExtractor.ExtractBestFromFile(file, Math.Abs(index), 256, byId);
