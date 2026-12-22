@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.1" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.0 — macOS Tahoe Spotlight Launcher &amp; RAM Optimization&#x0a;• Added macOS Tahoe-inspired Spotlight launcher with master Enable toggle &amp; customizable hotkey (Alt+Space default)&#x0a;• Instant search across Applications, Files &amp; Folders, Inline Calculator &amp; Unit Converter, Quick Actions, Clipboard History &amp; Web Search&#x0a;• Translucent floating Acrylic window with category filter pills (Ctrl+1–4), right-hand Preview Pane &amp; keyboard navigation&#x0a;• Zero extra RAM when Spotlight is turned off (lazy window &amp; cache disposal)&#x0a;• Bundled v0.6.1 RAM optimizations: ArrayPool LOH buffers, non-concurrent GC, TieredPGO &amp; tray memory trimming (~51 MB Working Set in tray!)"
+                        Text="v0.7.1 — True macOS Tahoe 26 Liquid Glass Spotlight Redesign&#x0a;• Rebuilt Spotlight as a sleek 64px floating Liquid Glass capsule pill clipped precisely with Win32 rounded region (zero square corners)&#x0a;• Added the signature 4 circular macOS Tahoe 26 glass category buttons (Apps Ctrl+1, Files Ctrl+2, Actions Ctrl+3, Clipboard Ctrl+4)&#x0a;• Removed opaque dark fill, focus rectangles &amp; clunky preview box — pure DesktopAcrylicBackdrop + dual diagonal specular rim + inner top gloss hairline&#x0a;• Smooth dynamic height expansion only when typing or filtering, plus real native Windows app/file/folder icons via SHGetFileInfoW&#x0a;• New Apple-style inline Calculator &amp; Unit Converter banner at the top of results"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

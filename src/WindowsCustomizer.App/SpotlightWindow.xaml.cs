@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,23 +10,34 @@ using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
+using Windows.UI;
 using WindowsCustomizer.App.Helpers;
-using WindowsCustomizer.Core.Integration;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Spotlight;
 using WinRT.Interop;
 
 namespace WindowsCustomizer.App;
 
+/// <summary>
+/// Authentic macOS Tahoe 26 Liquid Glass Spotlight:
+/// - Idle: sleek 64px floating translucent glass pill with 4 circular category buttons
+/// - Active: expands smoothly to show real native app/file icons &amp; inline Calculator card
+/// - Real DesktopAcrylicBackdrop + dual-lobe specular rim + Win32 rounded capsule region
+/// </summary>
 public sealed partial class SpotlightWindow : Window
 {
+    private const int WindowWidthDip = 680;
+    private const int PillHeightDip = 64;
+    private const int MaxExpandedHeightDip = 438;
+
     private readonly AppServices _services;
     private readonly AppWindow _appWindow;
     private readonly IntPtr _hwnd;
     private SpotlightCategory _filter = SpotlightCategory.All;
-    private List<SpotlightResult> _currentResults = new();
+    private SpotlightResult? _calcResult;
     private bool _isVisible;
     private int _searchVersion;
+    private int _lastHeightDip = PillHeightDip;
 
     public SpotlightWindow(AppServices services)
     {
@@ -36,6 +48,7 @@ public sealed partial class SpotlightWindow : Window
         var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
 
+        // Live translucent Desktop Acrylic blur behind the Liquid Glass pill
         try
         {
             SystemBackdrop = new DesktopAcrylicBackdrop();
@@ -51,10 +64,7 @@ public sealed partial class SpotlightWindow : Window
             p.IsResizable = false;
         }
 
-        _appWindow.Resize(new SizeInt32(740, 440));
-        CenterOnUpperThird();
-
-        // Round Win32 window corners cleanly on Windows 11
+        // Remove standard WS_BORDER / WS_THICKFRAME residue and enable crisp Win11 glass rounding
         try
         {
             int pref = 2; // DWMWCP_ROUND
@@ -62,20 +72,19 @@ public sealed partial class SpotlightWindow : Window
         }
         catch { }
 
+        ApplyWindowSizeAndPosition(PillHeightDip, collapsed: true);
         Activated += OnWindowActivated;
         ApplyLocalization();
     }
 
     public void ApplyLocalization()
     {
-        SearchBox.PlaceholderText = Localizer.T("spot_placeholder");
-        CatAllBtn.Content = Localizer.T("spot_cat_all");
-        CatAppsBtn.Content = Localizer.T("spot_cat_apps");
-        CatFilesBtn.Content = Localizer.T("spot_cat_files");
-        CatActionsBtn.Content = Localizer.T("spot_cat_actions");
-        CatClipBtn.Content = Localizer.T("spot_cat_clip");
-        HintBarText.Text = Localizer.T("spot_hint");
-        HotkeyChipText.Text = _services.Settings.SpotlightHotkey;
+        SearchBox.PlaceholderText = Localizer.T("spot_placeholder").TrimEnd('…', '.');
+        ToolTipService.SetToolTip(CatAppsBtn, $"{Localizer.T("spot_cat_apps")} (Ctrl+1)");
+        ToolTipService.SetToolTip(CatFilesBtn, $"{Localizer.T("spot_cat_files")} (Ctrl+2)");
+        ToolTipService.SetToolTip(CatActionsBtn, $"{Localizer.T("spot_cat_actions")} (Ctrl+3)");
+        ToolTipService.SetToolTip(CatClipBtn, $"{Localizer.T("spot_cat_clip")} (Ctrl+4)");
+        CalcHintText.Text = Localizer.T("spot_calc_sub");
     }
 
     public void Toggle()
@@ -87,16 +96,24 @@ public sealed partial class SpotlightWindow : Window
     public void ShowSpotlight()
     {
         ApplyLocalization();
-        CenterOnUpperThird();
+        _filter = SpotlightCategory.All;
+        UpdateCircleButtons();
+        _calcResult = null;
+        ResultsList.Items.Clear();
+        CalcBanner.Visibility = Visibility.Collapsed;
+        ResultsDivider.Visibility = Visibility.Collapsed;
+        ResultsContainer.Visibility = Visibility.Collapsed;
+        GlassShell.CornerRadius = new CornerRadius(32);
+
+        ApplyWindowSizeAndPosition(PillHeightDip, collapsed: true);
+
         _isVisible = true;
         ShowWindow(_hwnd, SW_SHOW);
         SetForegroundWindow(_hwnd);
         Activate();
 
         SearchBox.Text = string.Empty;
-        SetFilter(SpotlightCategory.All);
         SearchBox.Focus(FocusState.Programmatic);
-        RunSearchAsync(string.Empty);
     }
 
     public void HideSpotlight()
@@ -105,15 +122,40 @@ public sealed partial class SpotlightWindow : Window
         ShowWindow(_hwnd, SW_HIDE);
     }
 
-    private void CenterOnUpperThird()
+    private double GetDpiScale()
     {
         try
         {
+            uint dpi = GetDpiForWindow(_hwnd);
+            return dpi > 0 ? dpi / 96.0 : 1.0;
+        }
+        catch { return 1.0; }
+    }
+
+    private void ApplyWindowSizeAndPosition(int heightDip, bool collapsed)
+    {
+        try
+        {
+            double scale = GetDpiScale();
+            int pxW = (int)Math.Round(WindowWidthDip * scale);
+            int pxH = (int)Math.Round(heightDip * scale);
+            int radiusDip = collapsed ? 32 : 26;
+            int ellipsePx = (int)Math.Round(radiusDip * 2 * scale);
+
             var area = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-            int w = 740, h = 440;
-            int x = area.X + (area.Width - w) / 2;
-            int y = area.Y + (int)(area.Height * 0.19);
-            _appWindow.MoveAndResize(new RectInt32(x, y, w, h));
+            int x = area.X + (area.Width - pxW) / 2;
+            int y = area.Y + (int)(area.Height * 0.21);
+
+            _appWindow.MoveAndResize(new RectInt32(x, y, pxW, pxH));
+
+            // Clip exact capsule/pill silhouette cleanly so there are ZERO square blur corners!
+            IntPtr rgn = CreateRoundRectRgn(0, 0, pxW + 1, pxH + 1, ellipsePx, ellipsePx);
+            if (rgn != IntPtr.Zero)
+            {
+                SetWindowRgn(_hwnd, rgn, bRedraw: true);
+            }
+
+            _lastHeightDip = heightDip;
         }
         catch { }
     }
@@ -126,30 +168,50 @@ public sealed partial class SpotlightWindow : Window
         }
     }
 
-    private void SetFilter(SpotlightCategory cat)
+    private void UpdateCircleButtons()
     {
-        _filter = cat;
-        CatAllBtn.IsChecked = cat == SpotlightCategory.All;
-        CatAppsBtn.IsChecked = cat == SpotlightCategory.Apps;
-        CatFilesBtn.IsChecked = cat == SpotlightCategory.Files;
-        CatActionsBtn.IsChecked = cat == SpotlightCategory.Actions;
-        CatClipBtn.IsChecked = cat == SpotlightCategory.Clipboard;
+        CatAppsBtn.IsChecked = _filter == SpotlightCategory.Apps;
+        CatFilesBtn.IsChecked = _filter == SpotlightCategory.Files;
+        CatActionsBtn.IsChecked = _filter == SpotlightCategory.Actions;
+        CatClipBtn.IsChecked = _filter == SpotlightCategory.Clipboard;
     }
 
     private void OnCategoryClicked(object sender, RoutedEventArgs e)
     {
-        if (ReferenceEquals(sender, CatAppsBtn)) SetFilter(SpotlightCategory.Apps);
-        else if (ReferenceEquals(sender, CatFilesBtn)) SetFilter(SpotlightCategory.Files);
-        else if (ReferenceEquals(sender, CatActionsBtn)) SetFilter(SpotlightCategory.Actions);
-        else if (ReferenceEquals(sender, CatClipBtn)) SetFilter(SpotlightCategory.Clipboard);
-        else SetFilter(SpotlightCategory.All);
+        SpotlightCategory clicked = ReferenceEquals(sender, CatAppsBtn) ? SpotlightCategory.Apps
+            : ReferenceEquals(sender, CatFilesBtn) ? SpotlightCategory.Files
+            : ReferenceEquals(sender, CatActionsBtn) ? SpotlightCategory.Actions
+            : SpotlightCategory.Clipboard;
 
-        RunSearchAsync(SearchBox.Text);
+        // Clicking an already-active circle toggles back to All (and collapses if empty!)
+        _filter = _filter == clicked ? SpotlightCategory.All : clicked;
+        UpdateCircleButtons();
+        RefreshResultsOrCollapse();
         SearchBox.Focus(FocusState.Programmatic);
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e) =>
-        RunSearchAsync(SearchBox.Text);
+        RefreshResultsOrCollapse();
+
+    private void RefreshResultsOrCollapse()
+    {
+        string q = (SearchBox.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(q) && _filter == SpotlightCategory.All)
+        {
+            Interlocked.Increment(ref _searchVersion);
+            _calcResult = null;
+            ResultsList.Items.Clear();
+            CalcBanner.Visibility = Visibility.Collapsed;
+            ResultsDivider.Visibility = Visibility.Collapsed;
+            ResultsContainer.Visibility = Visibility.Collapsed;
+            GlassShell.CornerRadius = new CornerRadius(32);
+            if (_lastHeightDip != PillHeightDip)
+                ApplyWindowSizeAndPosition(PillHeightDip, collapsed: true);
+            return;
+        }
+
+        RunSearchAsync(q);
+    }
 
     private void RunSearchAsync(string query)
     {
@@ -160,84 +222,126 @@ public sealed partial class SpotlightWindow : Window
 
         Task.Run(() =>
         {
-            var found = _services.SpotlightEngine.Search(query, cat, settings, clip);
+            var found = _services.SpotlightEngine.Search(query, cat, settings, clip, maxResults: 12);
+            if (ver != Volatile.Read(ref _searchVersion)) return;
+
+            // Pre-extract real native icons on background thread for crisp zero-jank UI!
+            var iconData = found
+                .Select(r => !string.IsNullOrWhiteSpace(r.Path) ? ShellIconExtractor.GetIcon(r.Path) : null)
+                .ToList();
+
             if (ver != Volatile.Read(ref _searchVersion)) return;
 
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (ver != Volatile.Read(ref _searchVersion)) return;
-                _currentResults = found;
-                ResultsList.Items.Clear();
+                if (!_isVisible || ver != Volatile.Read(ref _searchVersion)) return;
 
-                foreach (var r in found)
+                _calcResult = found.FirstOrDefault(r => r.Category == SpotlightCategory.Calculator);
+                var listItems = found.Where(r => r.Category != SpotlightCategory.Calculator).ToList();
+
+                if (_calcResult is not null)
                 {
-                    var row = new Grid { ColumnSpacing = 10 };
+                    CalcBanner.Visibility = Visibility.Visible;
+                    CalcExprText.Text = _calcResult.PreviewDetail ?? query;
+                    CalcResultText.Text = _calcResult.Title;
+                }
+                else
+                {
+                    CalcBanner.Visibility = Visibility.Collapsed;
+                }
+
+                ResultsList.Items.Clear();
+                for (int i = 0; i < found.Count; i++)
+                {
+                    var r = found[i];
+                    if (r.Category == SpotlightCategory.Calculator) continue;
+
+                    var row = new Grid { ColumnSpacing = 11 };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                    var badge = new Border
+                    // Authentic native shell icon when available; clean minimal glass glyph circle otherwise
+                    var nativeIcon = iconData[i];
+                    if (nativeIcon is not null)
                     {
-                        Width = 30,
-                        Height = 30,
-                        CornerRadius = new CornerRadius(8),
-                        Background = BitmapHelper.BrushFromHex(r.BadgeColorHex),
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Child = new FontIcon { Glyph = r.IconGlyph, FontSize = 14, Foreground = new SolidColorBrush(Colors.White) }
-                    };
-                    row.Children.Add(badge);
+                        row.Children.Add(new Image
+                        {
+                            Width = 28,
+                            Height = 28,
+                            Stretch = Stretch.Uniform,
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Source = BitmapHelper.ToWriteableBitmap(nativeIcon)
+                        });
+                    }
+                    else
+                    {
+                        row.Children.Add(new Border
+                        {
+                            Width = 28,
+                            Height = 28,
+                            CornerRadius = new CornerRadius(8),
+                            Background = BitmapHelper.BrushFromHex(r.BadgeColorHex),
+                            VerticalAlignment = VerticalAlignment.Center,
+                            Child = new FontIcon { Glyph = r.IconGlyph, FontSize = 13.5, Foreground = new SolidColorBrush(Colors.White) }
+                        });
+                    }
 
-                    var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 0 };
-                    text.Children.Add(new TextBlock
+                    var titleBlock = new TextBlock
                     {
                         Text = r.Title,
                         FontSize = 13.5,
-                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                        FontWeight = FontWeights.Normal,
                         Foreground = new SolidColorBrush(Colors.White),
+                        VerticalAlignment = VerticalAlignment.Center,
                         TextTrimming = TextTrimming.CharacterEllipsis
-                    });
-                    text.Children.Add(new TextBlock
+                    };
+                    Grid.SetColumn(titleBlock, 1);
+                    row.Children.Add(titleBlock);
+
+                    string rightTag = r.Category switch
                     {
-                        Text = r.Subtitle,
+                        SpotlightCategory.Apps => "App",
+                        SpotlightCategory.Files => r.MetaLine ?? "File",
+                        SpotlightCategory.Actions => "Action",
+                        SpotlightCategory.Clipboard => r.Subtitle,
+                        SpotlightCategory.Web => "Web",
+                        _ => string.Empty
+                    };
+                    var metaBlock = new TextBlock
+                    {
+                        Text = rightTag,
                         FontSize = 11,
-                        Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(180, 255, 255, 255)),
-                        TextTrimming = TextTrimming.CharacterEllipsis
-                    });
-                    Grid.SetColumn(text, 1);
-                    row.Children.Add(text);
+                        Foreground = new SolidColorBrush(Color.FromArgb(148, 255, 255, 255)),
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    Grid.SetColumn(metaBlock, 2);
+                    row.Children.Add(metaBlock);
 
                     ResultsList.Items.Add(new ListViewItem { Content = row, Tag = r });
                 }
 
+                // Only leave SelectedIndex=-1 when calc banner is shown so Enter copies math immediately;
+                // pressing Down selects item 0!
                 if (ResultsList.Items.Count > 0)
+                    ResultsList.SelectedIndex = _calcResult is null ? 0 : -1;
+
+                // Dynamically size height to fit ONLY the real results (exact Apple Spotlight behavior!)
+                bool hasAny = _calcResult is not null || listItems.Count > 0;
+                ResultsDivider.Visibility = hasAny ? Visibility.Visible : Visibility.Collapsed;
+                ResultsContainer.Visibility = hasAny ? Visibility.Visible : Visibility.Collapsed;
+                GlassShell.CornerRadius = new CornerRadius(hasAny ? 26 : 32);
+
+                int calcH = _calcResult is not null ? 74 : 0;
+                int rowsH = Math.Min(listItems.Count, 7) * 44;
+                int targetH = hasAny ? Math.Clamp(PillHeightDip + 22 + calcH + rowsH + 22, 148, MaxExpandedHeightDip) : PillHeightDip;
+
+                if (Math.Abs(targetH - _lastHeightDip) > 2)
                 {
-                    ResultsList.SelectedIndex = 0;
-                    UpdatePreview(found[0]);
-                }
-                else
-                {
-                    PreviewBadge.Background = BitmapHelper.BrushFromHex("#64748B");
-                    PreviewGlyph.Glyph = "\uE721";
-                    PreviewTitle.Text = string.IsNullOrWhiteSpace(query) ? "Spotlight" : "No results";
-                    PreviewMeta.Text = Localizer.T("spot_subtitle");
-                    PreviewDetail.Text = string.Empty;
+                    ApplyWindowSizeAndPosition(targetH, collapsed: !hasAny);
                 }
             });
         });
-    }
-
-    private void OnResultSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ResultsList.SelectedItem is ListViewItem lvi && lvi.Tag is SpotlightResult r)
-            UpdatePreview(r);
-    }
-
-    private void UpdatePreview(SpotlightResult r)
-    {
-        PreviewBadge.Background = BitmapHelper.BrushFromHex(r.BadgeColorHex);
-        PreviewGlyph.Glyph = r.IconGlyph;
-        PreviewTitle.Text = r.Title;
-        PreviewMeta.Text = r.MetaLine ?? r.Subtitle;
-        PreviewDetail.Text = r.PreviewDetail ?? r.Subtitle;
     }
 
     private void OnResultItemClick(object sender, ItemClickEventArgs e)
@@ -260,10 +364,10 @@ public sealed partial class SpotlightWindow : Window
         bool ctrl = (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
         if (ctrl)
         {
-            if (e.Key == VirtualKey.Number1) { SetFilter(SpotlightCategory.Apps); RunSearchAsync(SearchBox.Text); e.Handled = true; return; }
-            if (e.Key == VirtualKey.Number2) { SetFilter(SpotlightCategory.Files); RunSearchAsync(SearchBox.Text); e.Handled = true; return; }
-            if (e.Key == VirtualKey.Number3) { SetFilter(SpotlightCategory.Actions); RunSearchAsync(SearchBox.Text); e.Handled = true; return; }
-            if (e.Key == VirtualKey.Number4) { SetFilter(SpotlightCategory.Clipboard); RunSearchAsync(SearchBox.Text); e.Handled = true; return; }
+            if (e.Key == VirtualKey.Number1) { _filter = _filter == SpotlightCategory.Apps ? SpotlightCategory.All : SpotlightCategory.Apps; UpdateCircleButtons(); RefreshResultsOrCollapse(); e.Handled = true; return; }
+            if (e.Key == VirtualKey.Number2) { _filter = _filter == SpotlightCategory.Files ? SpotlightCategory.All : SpotlightCategory.Files; UpdateCircleButtons(); RefreshResultsOrCollapse(); e.Handled = true; return; }
+            if (e.Key == VirtualKey.Number3) { _filter = _filter == SpotlightCategory.Actions ? SpotlightCategory.All : SpotlightCategory.Actions; UpdateCircleButtons(); RefreshResultsOrCollapse(); e.Handled = true; return; }
+            if (e.Key == VirtualKey.Number4) { _filter = _filter == SpotlightCategory.Clipboard ? SpotlightCategory.All : SpotlightCategory.Clipboard; UpdateCircleButtons(); RefreshResultsOrCollapse(); e.Handled = true; return; }
             if (e.Key == VirtualKey.R && ResultsList.SelectedItem is ListViewItem lvi && lvi.Tag is SpotlightResult r && !string.IsNullOrWhiteSpace(r.Path))
             {
                 try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{r.Path}\"") { UseShellExecute = true }); } catch { }
@@ -298,6 +402,11 @@ public sealed partial class SpotlightWindow : Window
             if (ResultsList.SelectedItem is ListViewItem lvi && lvi.Tag is SpotlightResult r)
             {
                 ExecuteResult(r);
+                e.Handled = true;
+            }
+            else if (_calcResult is not null)
+            {
+                ExecuteResult(_calcResult);
                 e.Handled = true;
             }
         }
@@ -363,7 +472,16 @@ public sealed partial class SpotlightWindow : Window
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
     private static extern bool LockWorkStation();
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? pszRootPath, uint dwFlags);

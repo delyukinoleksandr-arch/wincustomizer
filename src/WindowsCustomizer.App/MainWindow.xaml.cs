@@ -254,6 +254,7 @@ public sealed partial class MainWindow : Window
             {
                 if (delayMs > 0) await Task.Delay(delayMs);
                 _services.SystemIconManager.ClearBaseCache();
+                Helpers.ShellIconExtractor.ClearCache();
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                 GC.WaitForPendingFinalizers();
