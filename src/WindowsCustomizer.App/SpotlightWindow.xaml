@@ -11,7 +11,7 @@
         KeyDown="OnRootKeyDown">
 
         <Grid.Resources>
-            <!-- Strip WinUI's opaque focus/hover rectangles so the Spotlight input floats seamlessly inside Liquid Glass -->
+            <!-- Strip every opaque WinUI TextBox border/hover/focus rectangle -->
             <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
@@ -21,64 +21,61 @@
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
             <Thickness x:Key="TextControlBorderThemeThickness">0</Thickness>
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
-            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#88FFFFFF" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#66FFFFFF" />
-            <SolidColorBrush x:Key="TextControlForeground" Color="#F8FAFC" />
-            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#FFFFFF" />
 
-            <!-- Circular Liquid Glass action button style (macOS Tahoe 26 Spotlight signature!) -->
-            <Style x:Key="GlassCircleBtnStyle" TargetType="ToggleButton">
-                <Setter Property="Width" Value="36" />
-                <Setter Property="Height" Value="36" />
+            <!-- Floating 56×56 circular Liquid Glass button style (matches Screenshots 1 & 2!) -->
+            <Style x:Key="FloatingCircleStyle" TargetType="Button">
+                <Setter Property="Width" Value="56" />
+                <Setter Property="Height" Value="56" />
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="CornerRadius" Value="28" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Background" Value="#14FFFFFF" />
-                <Setter Property="BorderBrush" Value="#28FFFFFF" />
-                <Setter Property="Foreground" Value="#D8FFFFFF" />
                 <Setter Property="Template">
                     <Setter.Value>
-                        <ControlTemplate TargetType="ToggleButton">
+                        <ControlTemplate TargetType="Button">
                             <Border
-                                x:Name="Root"
-                                Width="{TemplateBinding Width}"
-                                Height="{TemplateBinding Height}"
-                                CornerRadius="{TemplateBinding CornerRadius}"
+                                x:Name="CircleRoot"
+                                Width="56"
+                                Height="56"
+                                CornerRadius="28"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}">
+                                <Grid>
+                                    <!-- Top specular Liquid Glass rim shimmer -->
+                                    <Rectangle
+                                        Height="1"
+                                        Width="30"
+                                        VerticalAlignment="Top"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,1,0,0"
+                                        Opacity="0.7">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                <GradientStop Color="#00FFFFFF" Offset="0" />
+                                                <GradientStop Color="#FFFFFFFF" Offset="0.5" />
+                                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <ContentPresenter
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center" />
+                                </Grid>
                                 <VisualStateManager.VisualStateGroups>
                                     <VisualStateGroup x:Name="CommonStates">
                                         <VisualState x:Name="Normal" />
                                         <VisualState x:Name="PointerOver">
                                             <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="#28FFFFFF" />
-                                                <Setter Target="Root.BorderBrush" Value="#55FFFFFF" />
+                                                <Setter Target="CircleRoot.Opacity" Value="0.88" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="#3CFFFFFF" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="Checked">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="#48FFFFFF" />
-                                                <Setter Target="Root.BorderBrush" Value="#88FFFFFF" />
-                                            </VisualState.Setters>
-                                        </VisualState>
-                                        <VisualState x:Name="CheckedPointerOver">
-                                            <VisualState.Setters>
-                                                <Setter Target="Root.Background" Value="#56FFFFFF" />
-                                                <Setter Target="Root.BorderBrush" Value="#AAFFFFFF" />
+                                                <Setter Target="CircleRoot.Opacity" Value="0.72" />
                                             </VisualState.Setters>
                                         </VisualState>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <ContentPresenter
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center" />
                             </Border>
                         </ControlTemplate>
                     </Setter.Value>
@@ -86,35 +83,114 @@
             </Style>
         </Grid.Resources>
 
-        <!-- Authentic macOS Tahoe 26 Liquid Glass Shell (over live DesktopAcrylicBackdrop!) -->
-        <Border
-            x:Name="GlassShell"
-            CornerRadius="32"
-            BorderThickness="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#2CFFFFFF" Offset="0.0" />
-                    <GradientStop Color="#14181E2C" Offset="0.45" />
-                    <GradientStop Color="#200E121C" Offset="1.0" />
-                </LinearGradientBrush>
-            </Border.Background>
-            <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#88FFFFFF" Offset="0.0" />
-                    <GradientStop Color="#2AFFFFFF" Offset="0.38" />
-                    <GradientStop Color="#14FFFFFF" Offset="0.70" />
-                    <GradientStop Color="#44FFFFFF" Offset="1.0" />
-                </LinearGradientBrush>
-            </Border.BorderBrush>
+        <!-- ════════════════════════════════════════════════════════════════
+             MODE 1 (IDLE): 5 genuinely separate floating Liquid Glass islands!
+             [  Search Pill (410×56)  ]   (A)  (□)  (◇)  (⎘)
+             Clipped precisely via Win32 CombineRgn(RGN_OR) so gaps are 100% open!
+             ════════════════════════════════════════════════════════════════ -->
+        <Grid x:Name="IdleIslandsGrid" Height="56" VerticalAlignment="Top" HorizontalAlignment="Left">
+            <!-- Left Search Pill -->
+            <Border
+                x:Name="IdlePillBorder"
+                Width="410"
+                Height="56"
+                CornerRadius="28"
+                BorderThickness="1"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="0,0,0,0">
+                <Grid Padding="20,0,18,0" ColumnSpacing="11" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
+                    <FontIcon
+                        x:Name="IdleSearchGlyph"
+                        Glyph="&#xE721;"
+                        FontSize="19"
+                        VerticalAlignment="Center" />
+
+                    <TextBox
+                        x:Name="IdleSearchBox"
+                        Grid.Column="1"
+                        FontSize="20"
+                        FontWeight="Normal"
+                        VerticalAlignment="Center"
+                        Padding="0,2"
+                        PlaceholderText="Spotlight Search"
+                        TextChanged="OnIdleSearchTextChanged"
+                        KeyDown="OnIdleSearchKeyDown" />
+                </Grid>
+            </Border>
+
+            <!-- 4 Separate Floating Glass Circles (56×56, 10px gap between each!) -->
+            <Button
+                x:Name="CircleAppsBtn"
+                Style="{StaticResource FloatingCircleStyle}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="420,0,0,0"
+                ToolTipService.ToolTip="Apps (Ctrl+1)"
+                Click="OnCircleCategoryClicked">
+                <FontIcon x:Name="CircleAppsIcon" Glyph="&#xE71D;" FontSize="20" />
+            </Button>
+
+            <Button
+                x:Name="CircleFilesBtn"
+                Style="{StaticResource FloatingCircleStyle}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="486,0,0,0"
+                ToolTipService.ToolTip="Files (Ctrl+2)"
+                Click="OnCircleCategoryClicked">
+                <FontIcon x:Name="CircleFilesIcon" Glyph="&#xE8B7;" FontSize="20" />
+            </Button>
+
+            <Button
+                x:Name="CircleActionsBtn"
+                Style="{StaticResource FloatingCircleStyle}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="552,0,0,0"
+                ToolTipService.ToolTip="Actions (Ctrl+3)"
+                Click="OnCircleCategoryClicked">
+                <FontIcon x:Name="CircleActionsIcon" Glyph="&#xE81E;" FontSize="20" />
+            </Button>
+
+            <Button
+                x:Name="CircleClipBtn"
+                Style="{StaticResource FloatingCircleStyle}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Margin="618,0,0,0"
+                ToolTipService.ToolTip="Clipboard (Ctrl+4)"
+                Click="OnCircleCategoryClicked">
+                <FontIcon x:Name="CircleClipIcon" Glyph="&#xE8C8;" FontSize="20" />
+            </Button>
+        </Grid>
+
+        <!-- ════════════════════════════════════════════════════════════════
+             MODE 2 (EXPANDED): Single unified Liquid Glass card (Screenshots 3, 4, 5!)
+             Header icon swaps dynamically (Search / Apps / Files / Actions / Clipboard)
+             + inline ghost suggestion chip ("— Top Result") + crisp 2-line rows!
+             ════════════════════════════════════════════════════════════════ -->
+        <Border
+            x:Name="ExpandedCard"
+            Visibility="Collapsed"
+            Width="674"
+            CornerRadius="26"
+            BorderThickness="1"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top">
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="64" />
+                    <RowDefinition Height="58" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Inner top specular glass gloss hairline -->
+                <!-- Top glossy hairline -->
                 <Rectangle
                     Grid.Row="0"
                     Height="1"
@@ -123,133 +199,126 @@
                     Opacity="0.65">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#00FFFFFF" Offset="0.0" />
-                            <GradientStop Color="#CCFFFFFF" Offset="0.28" />
-                            <GradientStop Color="#FFFFFFFF" Offset="0.5" />
-                            <GradientStop Color="#AAFFFFFF" Offset="0.72" />
-                            <GradientStop Color="#00FFFFFF" Offset="1.0" />
+                            <GradientStop Color="#00FFFFFF" Offset="0" />
+                            <GradientStop Color="#EEFFFFFF" Offset="0.5" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
 
-                <!-- ROW 0: Sleek Pill Search Header + 4 Circular macOS Tahoe Buttons -->
-                <Grid Grid.Row="0" Padding="20,0,14,0" ColumnSpacing="10" VerticalAlignment="Center">
+                <!-- Expanded Header -->
+                <Grid Grid.Row="0" Padding="20,0,16,0" ColumnSpacing="11" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Clean magnifying glass icon -->
+                    <!-- Dynamic leading icon (magnifying glass OR stacked layers / folder / apps / clipboard) -->
                     <FontIcon
-                        x:Name="SearchIcon"
+                        x:Name="ExpLeadingGlyph"
                         Glyph="&#xE721;"
                         FontSize="20"
-                        Foreground="#E8FFFFFF"
                         VerticalAlignment="Center" />
 
-                    <!-- Pure borderless Spotlight text input -->
-                    <TextBox
-                        x:Name="SearchBox"
+                    <!-- Active Category Chip (mirrors "[Safari]" pill in Screenshot 4!) -->
+                    <Border
+                        x:Name="ExpCategoryChip"
                         Grid.Column="1"
-                        FontSize="21"
-                        FontWeight="Light"
-                        VerticalAlignment="Center"
-                        Padding="2,2,4,2"
-                        Margin="0,0,4,0"
-                        PlaceholderText="Spotlight Search"
-                        TextChanged="OnSearchTextChanged"
-                        KeyDown="OnSearchBoxKeyDown" />
+                        Visibility="Collapsed"
+                        CornerRadius="8"
+                        Padding="9,3"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="ExpCategoryChipText"
+                            FontSize="13.5"
+                            FontWeight="Medium" />
+                    </Border>
 
-                    <!-- Signature macOS Tahoe 26 four circular Liquid Glass category buttons -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <ToggleButton
-                            x:Name="CatAppsBtn"
-                            Style="{StaticResource GlassCircleBtnStyle}"
-                            ToolTipService.ToolTip="Apps (Ctrl+1)"
-                            Click="OnCategoryClicked">
-                            <FontIcon Glyph="&#xE71D;" FontSize="14.5" Foreground="White" />
-                        </ToggleButton>
+                    <!-- Borderless Search Input + Ghost Autocomplete Pill (Screenshot 5!) -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBox
+                            x:Name="ExpSearchBox"
+                            FontSize="20"
+                            FontWeight="Normal"
+                            MinWidth="40"
+                            MaxWidth="380"
+                            Padding="0,2"
+                            VerticalAlignment="Center"
+                            PlaceholderText="Spotlight Search"
+                            TextChanged="OnExpSearchTextChanged"
+                            KeyDown="OnExpSearchKeyDown" />
 
-                        <ToggleButton
-                            x:Name="CatFilesBtn"
-                            Style="{StaticResource GlassCircleBtnStyle}"
-                            ToolTipService.ToolTip="Files (Ctrl+2)"
-                            Click="OnCategoryClicked">
-                            <FontIcon Glyph="&#xE8A5;" FontSize="14.5" Foreground="White" />
-                        </ToggleButton>
-
-                        <ToggleButton
-                            x:Name="CatActionsBtn"
-                            Style="{StaticResource GlassCircleBtnStyle}"
-                            ToolTipService.ToolTip="Actions (Ctrl+3)"
-                            Click="OnCategoryClicked">
-                            <FontIcon Glyph="&#xE756;" FontSize="14.5" Foreground="White" />
-                        </ToggleButton>
-
-                        <ToggleButton
-                            x:Name="CatClipBtn"
-                            Style="{StaticResource GlassCircleBtnStyle}"
-                            ToolTipService.ToolTip="Clipboard (Ctrl+4)"
-                            Click="OnCategoryClicked">
-                            <FontIcon Glyph="&#xE77F;" FontSize="14.5" Foreground="White" />
-                        </ToggleButton>
+                        <Border
+                            x:Name="GhostPill"
+                            Visibility="Collapsed"
+                            CornerRadius="12"
+                            Padding="10,3"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="GhostPillText"
+                                FontSize="12.5"
+                                TextTrimming="CharacterEllipsis"
+                                MaxWidth="220" />
+                        </Border>
                     </StackPanel>
+
+                    <!-- Tiny back-to-pill button -->
+                    <Button
+                        x:Name="ExpClearBtn"
+                        Grid.Column="3"
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        CornerRadius="14"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        ToolTipService.ToolTip="Clear (Esc)"
+                        Click="OnClearToIdleClicked">
+                        <FontIcon x:Name="ExpClearGlyph" Glyph="&#xE711;" FontSize="11.5" />
+                    </Button>
                 </Grid>
 
-                <!-- ROW 1: Subtle Glass Divider (only visible when expanded) -->
+                <!-- Hairline separator -->
                 <Rectangle
-                    x:Name="ResultsDivider"
+                    x:Name="ExpDivider"
                     Grid.Row="1"
                     Height="1"
-                    Margin="18,0"
-                    Fill="#26FFFFFF"
-                    Visibility="Collapsed" />
+                    Margin="18,0" />
 
-                <!-- ROW 2: Smoothly Expanding Results Sheet -->
-                <Grid
-                    x:Name="ResultsContainer"
-                    Grid.Row="2"
-                    Visibility="Collapsed"
-                    Padding="10,8,10,10"
-                    RowSpacing="6">
+                <!-- Expanded Body: Optional Calc Banner + Clean 2-Line ListView -->
+                <Grid Grid.Row="2" Padding="10,6,10,10" RowSpacing="6">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Gorgeous Apple-style inline Calculator banner -->
                     <Border
                         x:Name="CalcBanner"
                         Grid.Row="0"
                         Visibility="Collapsed"
                         CornerRadius="14"
                         Padding="18,12"
-                        Margin="4,0,4,2"
-                        Background="#1AFFFFFF"
-                        BorderBrush="#2EFFFFFF"
-                        BorderThickness="1">
+                        Margin="4,2,4,2">
                         <Grid ColumnSpacing="14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock x:Name="CalcExprText" FontSize="13" Foreground="#B8FFFFFF" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="CalcHintText" Text="Press Enter to copy" FontSize="10.5" Foreground="#7AFFFFFF" />
+                            <StackPanel VerticalAlignment="Center" Spacing="1">
+                                <TextBlock x:Name="CalcExprText" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="CalcHintText" Text="Press Enter to copy" FontSize="11" />
                             </StackPanel>
                             <TextBlock
                                 x:Name="CalcResultText"
                                 Grid.Column="1"
-                                FontSize="30"
+                                FontSize="32"
                                 FontWeight="SemiBold"
-                                Foreground="White"
                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
 
-                    <!-- Clean single-column native results list -->
                     <ListView
                         x:Name="ResultsList"
                         Grid.Row="1"
@@ -260,27 +329,17 @@
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListView.ItemContainerStyle>
                             <Style TargetType="ListViewItem">
-                                <Setter Property="Padding" Value="10,5" />
+                                <Setter Property="Padding" Value="12,7" />
                                 <Setter Property="Margin" Value="2,1" />
-                                <Setter Property="MinHeight" Value="42" />
+                                <Setter Property="MinHeight" Value="52" />
                                 <Setter Property="CornerRadius" Value="12" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             </Style>
                         </ListView.ItemContainerStyle>
                     </ListView>
-
-                    <!-- Delicate whisper-quiet footer inside expanded sheet -->
-                    <TextBlock
-                        x:Name="FooterHintText"
-                        Grid.Row="2"
-                        Text="↵ Open · Ctrl+R Reveal · Esc Close"
-                        FontSize="10.5"
-                        Foreground="#80FFFFFF"
-                        HorizontalAlignment="Right"
-                        Margin="0,2,10,0" />
                 </Grid>
-
             </Grid>
         </Border>
+
     </Grid>
 </Window>

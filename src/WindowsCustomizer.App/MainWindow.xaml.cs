@@ -193,6 +193,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public bool RootGridRequestedThemeIsDark() =>
+        RootGrid.ActualTheme == ElementTheme.Dark;
+
     public void ApplyThemePreference(AppThemePreference theme)
     {
         RootGrid.RequestedTheme = theme switch

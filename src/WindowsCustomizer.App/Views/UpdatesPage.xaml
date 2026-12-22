@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.1" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.2" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.1 — True macOS Tahoe 26 Liquid Glass Spotlight Redesign&#x0a;• Rebuilt Spotlight as a sleek 64px floating Liquid Glass capsule pill clipped precisely with Win32 rounded region (zero square corners)&#x0a;• Added the signature 4 circular macOS Tahoe 26 glass category buttons (Apps Ctrl+1, Files Ctrl+2, Actions Ctrl+3, Clipboard Ctrl+4)&#x0a;• Removed opaque dark fill, focus rectangles &amp; clunky preview box — pure DesktopAcrylicBackdrop + dual diagonal specular rim + inner top gloss hairline&#x0a;• Smooth dynamic height expansion only when typing or filtering, plus real native Windows app/file/folder icons via SHGetFileInfoW&#x0a;• New Apple-style inline Calculator &amp; Unit Converter banner at the top of results"
+                        Text="v0.7.2 — Pixel-Faithful macOS Tahoe 26 Spotlight (5 Floating Glass Islands)&#x0a;• Idle Spotlight now renders as 5 genuinely SEPARATE floating Liquid Glass islands: 410×56 search pill + 4× 56×56 circles (Apps, Files, Actions, Clipboard) clipped via Win32 CombineRgn so wallpaper shows through every gap&#x0a;• Expanded card switches seamlessly to one unified frosted Liquid Glass sheet matching macOS Tahoe screenshots (both Light &amp; Dark themes!)&#x0a;• Dynamic header icon swaps per category with active pill chip &amp; inline ghost suggestion pill (— Top Result)&#x0a;• Crisp 2-line result rows with real native Windows icons and subtle right tag badges"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"
