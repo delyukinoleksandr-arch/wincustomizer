@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.4" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.7.5" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.7.4 — Compact Spotlight &amp; Silky 60fps Animations&#x0a;• Gently refined Spotlight size (~12% more compact: 596×48 glass pill + 4× 48×48 floating circles)&#x0a;• Smooth 60fps open/close animations with ease-out fade &amp; vertical glide (cached DIB frame for ultra-low CPU)&#x0a;• Fluid height morphing when expanding, collapsing, or filtering results&#x0a;• Smooth circle hover glow, results content cross-fade &amp; gliding selection pill highlight across rows&#x0a;• Animation timer automatically sleeps once settled (0% idle CPU)"
+                        Text="v0.7.5 — Rock-Solid One-Click Updater&#x0a;• Clicking Install Update now shows a live Downloading spinner, verifies SHA-256, and immediately starts Setup.exe without silent failures or extra dialogs&#x0a;• If Windows blocks auto-launch, displays the exact error message and opens the folder with the verified installer highlighted&#x0a;• Caches the verified installer path so clicking Run Installer doesn't re-download 44 MB"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

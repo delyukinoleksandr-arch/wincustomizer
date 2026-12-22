@@ -149,12 +149,28 @@ public sealed partial class UpdatesPage : Page
         catch { }
     }
 
+    private string? _verifiedInstallerPath;
+    private string? _verifiedInstallerVersion;
+
     private async void OnDownloadClicked(object sender, RoutedEventArgs e)
     {
         var info = _services.LastUpdateInfo;
         if (info is null) return;
 
+        // If we already downloaded & verified this exact installer version, launch it directly!
+        if (!string.IsNullOrWhiteSpace(_verifiedInstallerPath)
+            && string.Equals(_verifiedInstallerVersion, info.LatestVersion, StringComparison.OrdinalIgnoreCase)
+            && File.Exists(_verifiedInstallerPath))
+        {
+            TryLaunchOrRevealInstaller(_verifiedInstallerPath, info.LatestVersion);
+            return;
+        }
+
         DownloadVerifyButton.IsEnabled = false;
+        CheckSpinner.Visibility = Visibility.Visible;
+        CheckSpinner.IsActive = true;
+        StatusBadgeText.Text = "Downloading…";
+        StatusMessageText.Text = $"Downloading v{info.LatestVersion} and verifying SHA-256…";
         try
         {
             string stagingDir = System.IO.Path.Combine(_services.ConfigManager.DataDirectory, "Updates");
@@ -164,35 +180,64 @@ public sealed partial class UpdatesPage : Page
 
             if (verified && !string.IsNullOrEmpty(filePath))
             {
+                _verifiedInstallerPath = filePath;
+                _verifiedInstallerVersion = info.LatestVersion;
                 StatusBadgeText.Text = "Verified & Ready";
-                try
-                {
-                    if (filePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var confirm = new ContentDialog
-                        {
-                            Title = $"Install Windows Customizer v{info.LatestVersion}?",
-                            Content = "The installer passed SHA-256 verification. Click Install Now to close the app and run Setup.",
-                            PrimaryButtonText = "Install Now",
-                            CloseButtonText = "Open Folder",
-                            DefaultButton = ContentDialogButton.Primary,
-                            XamlRoot = XamlRoot
-                        };
-                        if (await confirm.ShowAsync() == ContentDialogResult.Primary)
-                        {
-                            Process.Start(new ProcessStartInfo(filePath) { UseShellExecute = true });
-                            ((App)Application.Current).RequestExit();
-                            return;
-                        }
-                    }
-                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
-                }
-                catch { }
+                DownloadVerifyButton.Content = "Run Installer";
+                TryLaunchOrRevealInstaller(filePath, info.LatestVersion);
             }
+            else
+            {
+                StatusBadgeText.Text = "Download failed";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusBadgeText.Text = "Error";
+            StatusMessageText.Text = $"Update failed: {ex.Message}";
+            _services.RaiseStatus($"Update failed: {ex.Message}");
         }
         finally
         {
+            CheckSpinner.IsActive = false;
+            CheckSpinner.Visibility = Visibility.Collapsed;
             DownloadVerifyButton.IsEnabled = true;
+        }
+    }
+
+    private void TryLaunchOrRevealInstaller(string filePath, string version)
+    {
+        try
+        {
+            if (filePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusBadgeText.Text = "Launching Setup…";
+                StatusMessageText.Text = $"Starting installer for v{version}…";
+                var proc = Process.Start(new ProcessStartInfo(filePath)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = System.IO.Path.GetDirectoryName(filePath) ?? string.Empty
+                });
+                if (proc is not null)
+                {
+                    ((App)Application.Current).RequestExit();
+                    return;
+                }
+            }
+
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
+            StatusMessageText.Text = $"Downloaded to: {filePath}. Run it to finish updating.";
+        }
+        catch (Exception ex)
+        {
+            StatusBadgeText.Text = "Ready (Manual)";
+            StatusMessageText.Text = $"Could not auto-start installer ({ex.Message}). Run it manually from: {filePath}";
+            _services.RaiseStatus("Installer downloaded. Run it manually from the opened folder.");
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{filePath}\"") { UseShellExecute = true });
+            }
+            catch { }
         }
     }
 }
