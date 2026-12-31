@@ -10,39 +10,39 @@ using WindowsCustomizer.Core.Spotlight;
 namespace WindowsCustomizer.App;
 
 /// <summary>
-/// Compact, silky-smooth 60fps per-pixel alpha (WS_EX_LAYERED + UpdateLayeredWindow)
-/// macOS Tahoe 26 Liquid Glass Spotlight.
-///
-/// v0.7.4 polish:
-/// - Gently refined proportions (~12% smaller: 596×48 pill + 4× 48×48 floating glass circles)
-/// - Hardware-smooth 60fps animations (auto-sleeps timer when settled = 0% idle CPU):
-///   * Open: ease-out fade + subtle upward float (+14px -> 0)
-///   * Close: ease-in fade + gentle downward glide
-///   * Expand / Collapse / Results resize: fluid height morph
-///   * Circle hover & category switch: smooth glow & content cross-fade
-///   * Keyboard/mouse selection pill: gliding spring highlight between rows
+/// Ultra-clean macOS Tahoe Liquid Glass Spotlight (v0.8.0):
+/// - Single centered floating capsule pill (NO side buttons, NO drop shadow!)
+/// - TRUE LIVE real-time transparency (~30 fps) powered by WDA_EXCLUDEFROMCAPTURE +
+///   zero-allocation BitBlt &amp; 3x-downscaled Gaussian blur with smart frame diffing:
+///   * Videos, scrolling pages, and moving windows refract &amp; blur behind the pill LIVE
+///   * Static screen skips re-blurring &amp; re-rendering (~0% CPU even while open)
+///   * 0% CPU when hidden (all timers stop immediately)
+/// - Silky 60fps open/close glide, height morphing, content cross-fade &amp; gliding row pill
+/// - Hidden Ctrl+1..4 shortcuts still filter Apps / Files / Actions / Clipboard anytime
 /// </summary>
 public sealed class NativeGlassSpotlight : IDisposable
 {
-    private const int MarginDip = 16;
-    private const int ContentWidthDip = 596;      // gently shrunk from 674
-    private const int IdleHeightDip = 48;         // gently shrunk from 56
-    private const int PillWidthDip = 364;         // 364 + 4*48 + 4*10 = 596 exact
-    private const int CircleSizeDip = 48;
-    private const int CircleGapDip = 10;
-    private const int HeaderHeightDip = 50;
+    private const int MarginDip = 2;              // zero drop shadow! only 2px AA edge safety
+    private const int ContentWidthDip = 540;      // clean sleek centered pill width
+    private const int IdleHeightDip = 48;         // compact pill height (r = 24px)
+    private const int HeaderHeightDip = 48;
     private const int RowHeightDip = 48;
     private const int MaxVisibleRows = 6;
     private const int CalcBannerHeightDip = 60;
 
     private const int TIMER_CARET = 1;
     private const int TIMER_ANIM = 2;
-    private const int ANIM_FRAME_MS = 16;         // ~60 fps
+    private const int TIMER_LIVE_BG = 3;
+    private const int ANIM_FRAME_MS = 16;         // ~60 fps UI animations
+    private const int LIVE_BG_MS = 33;            // ~30 fps live desktop refraction
+
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
 
     private readonly AppServices _services;
     private readonly WndProcDelegate _wndProc;
     private readonly IntPtr _gdipToken;
     private IntPtr _hwnd;
+    private bool _excludeFromCaptureOk;
     private bool _disposed;
     private bool _isVisible;
     private bool _isClosing;
@@ -50,23 +50,22 @@ public sealed class NativeGlassSpotlight : IDisposable
     private bool _isDark;
     private bool _caretVisible = true;
     private bool _animTimerActive;
+    private bool _liveBgTimerActive;
     private long _shownAtMs;
     private long _lastAnimTickMs;
     private long _phaseStartMs;
-    private int _hoveredCircle = -1;
     private int _hoveredRow = -1;
     private int _selectedIndex = -1;
     private int _searchVersion;
 
     // Smooth animation state
-    private float _openAlpha;                     // 0..1 overall window opacity
-    private float _openOffsetDip;                 // vertical float offset (+14 -> 0 on open, 0 -> +10 on close)
-    private float _animHeightDip = IdleHeightDip; // current animated content height
+    private float _openAlpha;
+    private float _openOffsetDip;
+    private float _animHeightDip = IdleHeightDip;
     private float _targetHeightDip = IdleHeightDip;
-    private float _contentFade = 1f;              // results cross-fade on expand / category switch
-    private float _selHighlightY = -1f;           // smoothly gliding selection pill Y (DIP inside window)
-    private float _selHighlightAlpha;             // 0..1 visibility of selection pill
-    private readonly float[] _circleHoverAmt = new float[4];
+    private float _contentFade = 1f;
+    private float _selHighlightY = -1f;
+    private float _selHighlightAlpha;
 
     private string _query = string.Empty;
     private SpotlightCategory _filter = SpotlightCategory.All;
@@ -74,18 +73,35 @@ public sealed class NativeGlassSpotlight : IDisposable
     private List<SpotlightResult> _results = new();
     private List<RawImage?> _resultIcons = new();
 
-    // Screen capture cache for genuine live desktop blur & refraction
+    // Live screen capture state & reusable buffers (zero GC churn at 30 fps!)
     private double _dpiScale = 1.0;
     private int _winX, _winY, _winPxW, _winPxH;
-    private int _capPxW, _capPxH;
-    private float[]? _blurredBg;
+    private int _bgBufW, _bgBufH;
+    private byte[]? _capRaw;
+    private byte[]? _prevCapRaw;
     private float[]? _sharpBg;
+    private float[]? _smallBg;
+    private float[]? _blurredBg;
     private float _avgBgLum = 0.5f;
+    private int _lastCapDstX = int.MinValue, _lastCapDstY = int.MinValue;
 
-    // Cached last rendered DIB for zero-cost pure-fade/slide frames (open & close!)
+    // Cached last rendered DIB
     private byte[]? _cachedFrameBgra;
     private int _cachedFrameW, _cachedFrameH;
     private bool _frameDirty = true;
+
+    // Reusable GDI memory DC & DIB section for fast zero-churn commits
+    private IntPtr _memDc;
+    private IntPtr _dibBmp;
+    private IntPtr _dibOldBmp;
+    private IntPtr _dibBits;
+    private int _dibW, _dibH;
+
+    // Reusable GDI capture bitmap for live BitBlt
+    private IntPtr _capDc;
+    private IntPtr _capBmp;
+    private IntPtr _capOldBmp;
+    private int _capBmpW, _capBmpH;
 
     // GDI+ handles
     private readonly IntPtr _fontFamilyUi;
@@ -152,6 +168,12 @@ public sealed class NativeGlassSpotlight : IDisposable
             WS_POPUP,
             0, 0, 100, 100,
             IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
+
+        if (_hwnd != IntPtr.Zero)
+        {
+            // Enables true LIVE real-time BitBlt transparency behind our window without self-capture!
+            _excludeFromCaptureOk = SetWindowDisplayAffinity(_hwnd, WDA_EXCLUDEFROMCAPTURE);
+        }
     }
 
     public void Toggle()
@@ -167,21 +189,10 @@ public sealed class NativeGlassSpotlight : IDisposable
         var mon = GetPrimaryWorkArea();
         _dpiScale = GetSystemDpiScale();
 
-        int maxWinH = (int)Math.Round((HeaderHeightDip + 18 + CalcBannerHeightDip + MaxVisibleRows * RowHeightDip + MarginDip * 2) * _dpiScale);
-        _capPxW = (int)Math.Round((ContentWidthDip + MarginDip * 2) * _dpiScale);
-        _capPxH = maxWinH;
-
-        _winX = mon.Left + (mon.Right - mon.Left - _capPxW) / 2;
+        _winPxW = (int)Math.Round((ContentWidthDip + MarginDip * 2) * _dpiScale);
+        _winPxH = (int)Math.Round((IdleHeightDip + MarginDip * 2) * _dpiScale);
+        _winX = mon.Left + (mon.Right - mon.Left - _winPxW) / 2;
         _winY = mon.Top + (int)((mon.Bottom - mon.Top) * 0.21) - (int)Math.Round(MarginDip * _dpiScale);
-
-        CaptureAndBlurBackdrop(_winX, _winY, _capPxW, _capPxH);
-
-        _isDark = _services.Settings.Theme switch
-        {
-            AppThemePreference.Light => false,
-            AppThemePreference.Dark => true,
-            _ => _avgBgLum < 0.48f
-        };
 
         _query = string.Empty;
         _filter = SpotlightCategory.All;
@@ -190,11 +201,9 @@ public sealed class NativeGlassSpotlight : IDisposable
         _calcResult = null;
         _results.Clear();
         _resultIcons.Clear();
-        _hoveredCircle = -1;
         _hoveredRow = -1;
         _selectedIndex = -1;
         _caretVisible = true;
-        Array.Clear(_circleHoverAmt);
 
         _animHeightDip = IdleHeightDip;
         _targetHeightDip = IdleHeightDip;
@@ -203,11 +212,20 @@ public sealed class NativeGlassSpotlight : IDisposable
         _contentFade = 1f;
 
         _openAlpha = 0f;
-        _openOffsetDip = 14f;
+        _openOffsetDip = 12f;
+        _lastCapDstX = int.MinValue;
+        _lastCapDstY = int.MinValue;
         _frameDirty = true;
 
-        _winPxW = _capPxW;
-        _winPxH = (int)Math.Round((_animHeightDip + MarginDip * 2) * _dpiScale);
+        // Initial capture before showing
+        CaptureAndBlurLiveBackdrop(_winX, _winY, _winPxW, _winPxH, force: true);
+
+        _isDark = _services.Settings.Theme switch
+        {
+            AppThemePreference.Light => false,
+            AppThemePreference.Dark => true,
+            _ => _avgBgLum < 0.48f
+        };
 
         CommitLayeredFrame();
 
@@ -222,11 +240,13 @@ public sealed class NativeGlassSpotlight : IDisposable
         SetFocus(_hwnd);
         SetTimer(_hwnd, TIMER_CARET, 530, IntPtr.Zero);
         StartAnimTimer();
+        if (_excludeFromCaptureOk) StartLiveBgTimer();
     }
 
     public void HideSpotlight(bool immediate = false)
     {
         if (!_isVisible) return;
+        StopLiveBgTimer();
         if (immediate)
         {
             FinishHide();
@@ -246,11 +266,12 @@ public sealed class NativeGlassSpotlight : IDisposable
         _isVisible = false;
         _isClosing = false;
         StopAnimTimer();
+        StopLiveBgTimer();
         KillTimer(_hwnd, TIMER_CARET);
         ShowWindow(_hwnd, SW_HIDE);
-        _sharpBg = null;
-        _blurredBg = null;
-        _cachedFrameBgra = null;
+        ReleaseBackdropBuffers();
+        ReleaseCaptureGdi();
+        ReleaseDibGdi();
     }
 
     private void StartAnimTimer()
@@ -268,6 +289,41 @@ public sealed class NativeGlassSpotlight : IDisposable
         if (_hwnd != IntPtr.Zero) KillTimer(_hwnd, TIMER_ANIM);
     }
 
+    private void StartLiveBgTimer()
+    {
+        if (_liveBgTimerActive || _hwnd == IntPtr.Zero || !_excludeFromCaptureOk) return;
+        _liveBgTimerActive = true;
+        SetTimer(_hwnd, TIMER_LIVE_BG, LIVE_BG_MS, IntPtr.Zero);
+    }
+
+    private void StopLiveBgTimer()
+    {
+        if (!_liveBgTimerActive) return;
+        _liveBgTimerActive = false;
+        if (_hwnd != IntPtr.Zero) KillTimer(_hwnd, TIMER_LIVE_BG);
+    }
+
+    private void OnLiveBgTick()
+    {
+        if (!_isVisible || _isClosing || !_excludeFromCaptureOk) return;
+        int yDst = _winY + (int)Math.Round(_openOffsetDip * _dpiScale);
+        bool changed = CaptureAndBlurLiveBackdrop(_winX, yDst, _winPxW, _winPxH, force: false);
+        if (!changed) return;
+
+        // Smooth hysteresis theme tracking in System mode (prevents flicker)
+        if (_services.Settings.Theme == AppThemePreference.System)
+        {
+            if (_isDark && _avgBgLum > 0.60f) _isDark = false;
+            else if (!_isDark && _avgBgLum < 0.36f) _isDark = true;
+        }
+
+        _frameDirty = true;
+        if (!_animTimerActive)
+        {
+            CommitLayeredFrame();
+        }
+    }
+
     private void OnAnimTick()
     {
         long now = Environment.TickCount64;
@@ -279,9 +335,9 @@ public sealed class NativeGlassSpotlight : IDisposable
         if (_isClosing)
         {
             float t = ColorMath.Clamp01((now - _phaseStartMs) / 145f);
-            float ease = t * t * t; // smooth ease-in exit
+            float ease = t * t * t;
             _openAlpha = 1f - ease;
-            _openOffsetDip = ease * 11f;
+            _openOffsetDip = ease * 10f;
             if (t >= 1f)
             {
                 FinishHide();
@@ -291,15 +347,15 @@ public sealed class NativeGlassSpotlight : IDisposable
         }
         else if (_openAlpha < 0.999f || _openOffsetDip > 0.1f)
         {
-            float t = ColorMath.Clamp01((now - _phaseStartMs) / 195f);
-            float ease = 1f - MathF.Pow(1f - t, 3.2f); // silky Apple ease-out
+            float t = ColorMath.Clamp01((now - _phaseStartMs) / 185f);
+            float ease = 1f - MathF.Pow(1f - t, 3.2f);
             _openAlpha = ease;
-            _openOffsetDip = (1f - ease) * 14f;
+            _openOffsetDip = (1f - ease) * 12f;
             if (t < 1f) needMore = true;
             else { _openAlpha = 1f; _openOffsetDip = 0f; }
         }
 
-        // 2. Smooth height morph (Idle <-> Expanded <-> dynamic row count)
+        // 2. Smooth height morph
         if (MathF.Abs(_targetHeightDip - _animHeightDip) > 0.35f)
         {
             float k = 1f - MathF.Exp(-20f * dt);
@@ -313,7 +369,7 @@ public sealed class NativeGlassSpotlight : IDisposable
             _frameDirty = true;
         }
 
-        // 3. Smooth content cross-fade on expand / category switch
+        // 3. Smooth content cross-fade
         if (_contentFade < 0.995f)
         {
             float k = 1f - MathF.Exp(-18f * dt);
@@ -323,25 +379,7 @@ public sealed class NativeGlassSpotlight : IDisposable
             needMore = true;
         }
 
-        // 4. Smooth circle hover glow (0..1 per icon)
-        for (int i = 0; i < 4; i++)
-        {
-            float target = (!_isExpanded && _hoveredCircle == i) ? 1f : 0f;
-            if (MathF.Abs(target - _circleHoverAmt[i]) > 0.01f)
-            {
-                float k = 1f - MathF.Exp(-20f * dt);
-                _circleHoverAmt[i] += (target - _circleHoverAmt[i]) * k;
-                _frameDirty = true;
-                needMore = true;
-            }
-            else if (_circleHoverAmt[i] != target)
-            {
-                _circleHoverAmt[i] = target;
-                _frameDirty = true;
-            }
-        }
-
-        // 5. Gliding spring highlight pill across result rows
+        // 4. Gliding spring highlight pill across result rows
         int activeIdx = _hoveredRow >= 0 ? _hoveredRow : _selectedIndex;
         bool hasActiveRow = _isExpanded && activeIdx >= 0 && activeIdx < Math.Min(_results.Count, MaxVisibleRows);
         float targetSelAlpha = hasActiveRow ? 1f : 0f;
@@ -375,7 +413,19 @@ public sealed class NativeGlassSpotlight : IDisposable
             _frameDirty = true;
         }
 
-        _winPxH = Math.Max(1, (int)Math.Round((_animHeightDip + MarginDip * 2) * _dpiScale));
+        int newH = Math.Max(1, (int)Math.Round((_animHeightDip + MarginDip * 2) * _dpiScale));
+        if (newH != _winPxH)
+        {
+            _winPxH = newH;
+            _frameDirty = true;
+            // Immediately grab the expanded live region so newly exposed bottom area is never blank!
+            if (_excludeFromCaptureOk && !_isClosing)
+            {
+                int yDst = _winY + (int)Math.Round(_openOffsetDip * _dpiScale);
+                CaptureAndBlurLiveBackdrop(_winX, yDst, _winPxW, _winPxH, force: true);
+            }
+        }
+
         CommitLayeredFrame();
 
         if (!needMore)
@@ -390,7 +440,7 @@ public sealed class NativeGlassSpotlight : IDisposable
         {
             _cachedFrameW = _winPxW;
             _cachedFrameH = _winPxH;
-            _cachedFrameBgra = RenderFrameBgra(_winPxW, _winPxH, (float)_dpiScale, _sharpBg, _blurredBg, _capPxW, _capPxH);
+            _cachedFrameBgra = RenderFrameBgra(_winPxW, _winPxH, (float)_dpiScale, _sharpBg, _blurredBg, _bgBufW, _bgBufH);
             _frameDirty = false;
         }
 
@@ -400,53 +450,42 @@ public sealed class NativeGlassSpotlight : IDisposable
         int yOffsetPx = (int)Math.Round(_openOffsetDip * _dpiScale);
 
         IntPtr screenDc = GetDC(IntPtr.Zero);
-        IntPtr memDc = CreateCompatibleDC(screenDc);
-        IntPtr hBmp = IntPtr.Zero;
-        IntPtr oldBmp = IntPtr.Zero;
         try
         {
-            var bmi = new BITMAPINFOHEADER
-            {
-                biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
-                biWidth = w,
-                biHeight = -h,
-                biPlanes = 1,
-                biBitCount = 32,
-                biCompression = 0
-            };
-            hBmp = CreateDIBSection(memDc, ref bmi, 0, out IntPtr bitsPtr, IntPtr.Zero, 0);
-            if (hBmp == IntPtr.Zero || bitsPtr == IntPtr.Zero) return;
+            EnsureDib(screenDc, w, h);
+            if (_dibBmp == IntPtr.Zero || _dibBits == IntPtr.Zero) return;
 
-            Marshal.Copy(_cachedFrameBgra, 0, bitsPtr, _cachedFrameBgra.Length);
-            oldBmp = SelectObject(memDc, hBmp);
+            Marshal.Copy(_cachedFrameBgra, 0, _dibBits, w * h * 4);
 
             var ptDst = new POINT { X = _winX, Y = _winY + yOffsetPx };
             var size = new SIZE { cx = w, cy = h };
             var ptSrc = new POINT { X = 0, Y = 0 };
             var blend = new BLENDFUNCTION { BlendOp = 0, BlendFlags = 0, SourceConstantAlpha = constAlpha, AlphaFormat = 1 };
 
-            UpdateLayeredWindow(_hwnd, screenDc, ref ptDst, ref size, memDc, ref ptSrc, 0, ref blend, 2);
+            UpdateLayeredWindow(_hwnd, screenDc, ref ptDst, ref size, _memDc, ref ptSrc, 0, ref blend, 2);
         }
         finally
         {
-            if (oldBmp != IntPtr.Zero) SelectObject(memDc, oldBmp);
-            if (hBmp != IntPtr.Zero) DeleteObject(hBmp);
-            DeleteDC(memDc);
             ReleaseDC(IntPtr.Zero, screenDc);
         }
     }
 
-    private void CaptureAndBlurBackdrop(int sx, int sy, int w, int h)
+    private bool CaptureAndBlurLiveBackdrop(int sx, int sy, int w, int h, bool force)
     {
+        if (w <= 0 || h <= 0) return false;
         try
         {
             IntPtr screenDc = GetDC(IntPtr.Zero);
-            IntPtr memDc = CreateCompatibleDC(screenDc);
-            IntPtr hBmp = CreateCompatibleBitmap(screenDc, w, h);
-            IntPtr oldBmp = SelectObject(memDc, hBmp);
             try
             {
-                BitBlt(memDc, 0, 0, w, h, screenDc, sx, sy, SRCCOPY);
+                EnsureCaptureGdi(screenDc, w, h);
+                if (_capBmp == IntPtr.Zero) return false;
+
+                BitBlt(_capDc, 0, 0, w, h, screenDc, sx, sy, SRCCOPY);
+
+                int byteLen = w * h * 4;
+                if (_capRaw is null || _capRaw.Length != byteLen) _capRaw = new byte[byteLen];
+                if (_prevCapRaw is null || _prevCapRaw.Length != byteLen) _prevCapRaw = new byte[byteLen];
 
                 var bmi = new BITMAPINFOHEADER
                 {
@@ -457,13 +496,35 @@ public sealed class NativeGlassSpotlight : IDisposable
                     biBitCount = 32,
                     biCompression = 0
                 };
-                byte[] bytes = new byte[w * h * 4];
-                GetDIBits(memDc, hBmp, 0, (uint)h, bytes, ref bmi, 0);
+                GetDIBits(_capDc, _capBmp, 0, (uint)h, _capRaw, ref bmi, 0);
 
-                int bw = Math.Max(1, w / 2);
-                int bh = Math.Max(1, h / 2);
-                float[] sharp = new float[w * h * 4];
-                float[] small = new float[bw * bh * 4];
+                // Fast diff check: if desktop behind Spotlight hasn't changed, skip blur & render completely!
+                if (!force && sx == _lastCapDstX && sy == _lastCapDstY && w == _bgBufW && h == _bgBufH)
+                {
+                    if (_capRaw.AsSpan().SequenceEqual(_prevCapRaw.AsSpan()))
+                        return false;
+                }
+
+                // Swap buffers (zero allocation!)
+                (_prevCapRaw, _capRaw) = (_capRaw, _prevCapRaw);
+                byte[] bytes = _prevCapRaw;
+
+                _lastCapDstX = sx;
+                _lastCapDstY = sy;
+                _bgBufW = w;
+                _bgBufH = h;
+
+                // 3x downscale for silky-smooth, ultra-fast creamy Tahoe blur
+                int bw = Math.Max(1, w / 3);
+                int bh = Math.Max(1, h / 3);
+                int fullLen = w * h * 4;
+                int smallLen = bw * bh * 4;
+                if (_sharpBg is null || _sharpBg.Length != fullLen) _sharpBg = new float[fullLen];
+                if (_blurredBg is null || _blurredBg.Length != fullLen) _blurredBg = new float[fullLen];
+                if (_smallBg is null || _smallBg.Length != smallLen) _smallBg = new float[smallLen];
+
+                float[] sharp = _sharpBg;
+                float[] small = _smallBg;
                 double lumSum = 0;
                 int lumCount = 0;
 
@@ -473,11 +534,11 @@ public sealed class NativeGlassSpotlight : IDisposable
                     for (int x = 0; x < w; x++)
                     {
                         int i = (row + x) * 4;
-                        float b = bytes[i] / 255f;
-                        float g = bytes[i + 1] / 255f;
-                        float r = bytes[i + 2] / 255f;
+                        float b = bytes[i] * (1f / 255f);
+                        float g = bytes[i + 1] * (1f / 255f);
+                        float r = bytes[i + 2] * (1f / 255f);
                         sharp[i] = r; sharp[i + 1] = g; sharp[i + 2] = b; sharp[i + 3] = 1f;
-                        if ((x & 7) == 0 && (y & 7) == 0 && y < h / 4)
+                        if ((x & 15) == 0 && (y & 7) == 0)
                         {
                             lumSum += r * 0.2126 + g * 0.7152 + b * 0.0722;
                             lumCount++;
@@ -487,18 +548,18 @@ public sealed class NativeGlassSpotlight : IDisposable
 
                 for (int y = 0; y < bh; y++)
                 {
-                    int sy2 = Math.Min(h - 1, y * 2);
+                    int sy2 = Math.Min(h - 1, y * 3);
                     for (int x = 0; x < bw; x++)
                     {
-                        int sx2 = Math.Min(w - 1, x * 2);
+                        int sx2 = Math.Min(w - 1, x * 3);
                         int si = (sy2 * w + sx2) * 4;
                         int di = (y * bw + x) * 4;
                         small[di] = sharp[si]; small[di + 1] = sharp[si + 1]; small[di + 2] = sharp[si + 2]; small[di + 3] = 1f;
                     }
                 }
 
-                float[] blurredSmall = SignedDistanceField.GaussianBlurRgbaPremul(small, bw, bh, 9.0f);
-                float[] blurredFull = new float[w * h * 4];
+                float[] blurredSmall = SignedDistanceField.GaussianBlurRgbaPremul(small, bw, bh, 6.2f);
+                float[] blurredFull = _blurredBg;
                 for (int y = 0; y < h; y++)
                 {
                     float fy = (y * (bh - 1f)) / Math.Max(1, h - 1);
@@ -522,48 +583,37 @@ public sealed class NativeGlassSpotlight : IDisposable
                     }
                 }
 
-                _sharpBg = sharp;
-                _blurredBg = blurredFull;
                 _avgBgLum = lumCount > 0 ? (float)(lumSum / lumCount) : 0.5f;
+                return true;
             }
             finally
             {
-                SelectObject(memDc, oldBmp);
-                DeleteObject(hBmp);
-                DeleteDC(memDc);
                 ReleaseDC(IntPtr.Zero, screenDc);
             }
         }
-        catch { _sharpBg = null; _blurredBg = null; }
+        catch { return false; }
     }
 
     internal byte[] RenderFrameBgra(int w, int h, float s, float[]? sharpBg, float[]? blurredBg, int bgW, int bgH)
     {
-        byte[] pixels = new byte[w * h * 4];
+        int neededLen = w * h * 4;
+        if (_cachedFrameBgra is null || _cachedFrameBgra.Length != neededLen)
+            _cachedFrameBgra = new byte[neededLen];
+        else
+            Array.Clear(_cachedFrameBgra, 0, neededLen);
+
+        byte[] pixels = _cachedFrameBgra;
         float margin = MarginDip * s;
 
-        bool drawAsCard = _isExpanded || _animHeightDip > IdleHeightDip + 6f;
-        if (!drawAsCard)
-        {
-            float pillW = PillWidthDip * s;
-            float pillH = IdleHeightDip * s;
-            PaintGlassRoundedRect(pixels, w, h, margin, margin, pillW, pillH, pillH * 0.5f, s, sharpBg, blurredBg, bgW, bgH, hoverAmt: 0f);
+        // Single clean Liquid Glass pill (idle) morphing smoothly into a single card (expanded)
+        // ZERO side buttons, ZERO heavy drop shadow!
+        float cardW = ContentWidthDip * s;
+        float cardH = Math.Max(IdleHeightDip * s, h - margin * 2);
+        float radius = _isExpanded || cardH > (IdleHeightDip + 8f) * s
+            ? MathF.Min(24f * s, cardH * 0.5f)
+            : cardH * 0.5f;
 
-            float circ = CircleSizeDip * s;
-            float gap = CircleGapDip * s;
-            float curX = margin + pillW + gap;
-            for (int i = 0; i < 4; i++)
-            {
-                PaintGlassRoundedRect(pixels, w, h, curX, margin, circ, circ, circ * 0.5f, s, sharpBg, blurredBg, bgW, bgH, hoverAmt: _circleHoverAmt[i]);
-                curX += circ + gap;
-            }
-        }
-        else
-        {
-            float cardW = ContentWidthDip * s;
-            float cardH = Math.Max(IdleHeightDip * s, h - margin * 2);
-            PaintGlassRoundedRect(pixels, w, h, margin, margin, cardW, cardH, 23f * s, s, sharpBg, blurredBg, bgW, bgH, hoverAmt: 0f);
-        }
+        PaintGlassPill(pixels, w, h, margin, margin, cardW, cardH, radius, s, sharpBg, blurredBg, bgW, bgH);
 
         GCHandle pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
         IntPtr hBitmap = IntPtr.Zero;
@@ -580,14 +630,11 @@ public sealed class NativeGlassSpotlight : IDisposable
                 uint colPrimary = _isDark ? 0xF5FFFFFFu : 0xEA20232Au;
                 uint colSecondary = _isDark ? 0xB8DCE6F5u : 0xB0525662u;
                 uint colPlaceholder = _isDark ? 0x8CD0DCF0u : 0x90646874u;
-                uint colDivider = _isDark ? 0x2CFFFFFFu : 0x22000000u;
-                uint colChipBg = _isDark ? 0x2EFFFFFFu : 0x1A000000u;
-                uint colSelBg = _isDark ? 0x2EFFFFFFu : 0x1C000000u;
+                uint colDivider = _isDark ? 0x2CFFFFFFu : 0x20000000u;
+                uint colChipBg = _isDark ? 0x2EFFFFFFu : 0x18000000u;
+                uint colSelBg = _isDark ? 0x2EFFFFFFu : 0x1A000000u;
 
-                if (!drawAsCard)
-                    DrawIdleContent(g, margin, s, colPrimary, colSecondary, colPlaceholder);
-                else
-                    DrawExpandedContent(g, margin, ContentWidthDip * s, h - margin * 2, s, colPrimary, colSecondary, colPlaceholder, colDivider, colChipBg, colSelBg);
+                DrawContent(g, margin, cardW, cardH, s, colPrimary, colSecondary, colPlaceholder, colDivider, colChipBg, colSelBg);
             }
             finally { GdipDeleteGraphics(g); }
         }
@@ -599,29 +646,27 @@ public sealed class NativeGlassSpotlight : IDisposable
         return pixels;
     }
 
-    private void PaintGlassRoundedRect(
+    private void PaintGlassPill(
         byte[] dst, int dstW, int dstH,
         float x0, float y0, float rw, float rh, float radius, float s,
-        float[]? sharpBg, float[]? blurredBg, int bgW, int bgH, float hoverAmt)
+        float[]? sharpBg, float[]? blurredBg, int bgW, int bgH)
     {
         float cx = x0 + rw * 0.5f, cy = y0 + rh * 0.5f;
         float hx = rw * 0.5f - radius, hy = rh * 0.5f - radius;
 
-        float shadowPad = 14f * s;
-        int minX = Math.Max(0, (int)MathF.Floor(x0 - shadowPad));
-        int minY = Math.Max(0, (int)MathF.Floor(y0 - shadowPad));
-        int maxX = Math.Min(dstW - 1, (int)MathF.Ceiling(x0 + rw + shadowPad));
-        int maxY = Math.Min(dstH - 1, (int)MathF.Ceiling(y0 + rh + shadowPad));
+        int minX = Math.Max(0, (int)MathF.Floor(x0 - 2f));
+        int minY = Math.Max(0, (int)MathF.Floor(y0 - 2f));
+        int maxX = Math.Min(dstW - 1, (int)MathF.Ceiling(x0 + rw + 2f));
+        int maxY = Math.Min(dstH - 1, (int)MathF.Ceiling(y0 + rh + 2f));
 
+        // Lighter, airier Liquid Glass tint so live video/wallpaper really breathes through!
         float tintR = _isDark ? 0.06f : 1.00f;
         float tintG = _isDark ? 0.08f : 0.99f;
         float tintB = _isDark ? 0.13f : 0.98f;
-        float tintAmt = _isDark
-            ? ColorMath.Lerp(0.24f, 0.36f, hoverAmt)
-            : ColorMath.Lerp(0.50f, 0.68f, hoverAmt);
+        float tintAmt = _isDark ? 0.22f : 0.42f;
 
         float bevelW = 10f * s;
-        float refrPx = 5.5f * s;
+        float refrPx = 6.0f * s;
 
         for (int y = minY; y <= maxY; y++)
         {
@@ -634,25 +679,8 @@ public sealed class NativeGlassSpotlight : IDisposable
                 float oy = MathF.Max(dy, 0f);
                 float sdf = MathF.Sqrt(ox * ox + oy * oy) + MathF.Min(MathF.Max(dx, dy), 0f) - radius;
 
-                int pi = (row + x) * 4;
-
-                if (sdf > -1.4f * s)
-                {
-                    float sdy = MathF.Abs(y - (cy + 4.0f * s)) - hy;
-                    float sdx = MathF.Abs(x - cx) - hx;
-                    float sox = MathF.Max(sdx, 0f);
-                    float soy = MathF.Max(sdy, 0f);
-                    float ssdf = MathF.Sqrt(sox * sox + soy * soy) + MathF.Min(MathF.Max(sdx, sdy), 0f) - radius;
-                    if (ssdf > -2f * s && ssdf < 14f * s)
-                    {
-                        float sdPos = MathF.Max(ssdf, 0f);
-                        float sh = MathF.Exp(-sdPos * sdPos / (2f * (5.0f * s) * (5.0f * s))) * (_isDark ? 0.42f : 0.24f);
-                        float oldA = dst[pi + 3] / 255f;
-                        float newA = sh + oldA * (1f - sh);
-                        if (newA > oldA) dst[pi + 3] = (byte)Math.Clamp((int)MathF.Round(newA * 255f), 0, 255);
-                    }
-                }
-                if (sdf > 0.6f) continue;
+                // ZERO drop shadow — skip everything outside the smooth AA capsule!
+                if (sdf > 0.65f) continue;
 
                 float cov = ColorMath.Clamp01(0.5f - sdf / 1.15f);
                 if (cov <= 0.002f) continue;
@@ -677,7 +705,7 @@ public sealed class NativeGlassSpotlight : IDisposable
                     int sBx = Math.Clamp((int)MathF.Round(x - nx * disp * 0.88f), 0, bgW - 1);
                     int sBy = Math.Clamp((int)MathF.Round(y - ny * disp * 0.88f), 0, bgH - 1);
                     int biR = (sRy * bgW + sRx) * 4, biG = (sGy * bgW + sGx) * 4, biB = (sBy * bgW + sBx) * 4;
-                    float edgeSharpMix = lens * 0.30f;
+                    float edgeSharpMix = lens * 0.34f;
                     rBg = blurredBg[biR] * (1f - edgeSharpMix) + sharpBg[biR] * edgeSharpMix;
                     gBg = blurredBg[biG + 1] * (1f - edgeSharpMix) + sharpBg[biG + 1] * edgeSharpMix;
                     bBg = blurredBg[biB + 2] * (1f - edgeSharpMix) + sharpBg[biB + 2] * edgeSharpMix;
@@ -688,66 +716,30 @@ public sealed class NativeGlassSpotlight : IDisposable
                 float cg = gBg * (1f - tintAmt) + tintG * tintAmt;
                 float cb = bBg * (1f - tintAmt) + tintB * tintAmt;
 
+                // Whisper-subtle top-to-bottom sheen + razor-thin Apple specular rim
                 float vGrad = (y - y0) / MathF.Max(1f, rh);
-                float sheen = (1f - vGrad) * (_isDark ? 0.06f : 0.08f) + hoverAmt * 0.06f;
-                float edgeBand = ColorMath.Clamp01(1f - dIn / (1.2f * s));
+                float sheen = (1f - vGrad) * (_isDark ? 0.055f : 0.075f);
+                float edgeBand = ColorMath.Clamp01(1f - dIn / (1.15f * s));
                 float lightDot = nx * (-0.55f) + ny * (-0.83f);
                 float rimSpec = edgeBand * (_isDark
-                    ? (0.14f + 0.42f * MathF.Max(lightDot, 0f) + 0.18f * MathF.Max(-lightDot, 0f))
-                    : (0.24f + 0.40f * MathF.Max(lightDot, 0f) + 0.16f * MathF.Max(-lightDot, 0f)));
-                float innerGlow = MathF.Exp(-MathF.Pow((dIn - 2.0f * s) / (2.1f * s), 2f)) * (_isDark ? 0.045f : 0.055f);
+                    ? (0.14f + 0.38f * MathF.Max(lightDot, 0f) + 0.16f * MathF.Max(-lightDot, 0f))
+                    : (0.22f + 0.38f * MathF.Max(lightDot, 0f) + 0.14f * MathF.Max(-lightDot, 0f)));
+                float innerGlow = MathF.Exp(-MathF.Pow((dIn - 1.9f * s) / (2.0f * s), 2f)) * (_isDark ? 0.04f : 0.05f);
 
                 cr = ColorMath.Clamp01(cr + sheen + rimSpec + innerGlow);
                 cg = ColorMath.Clamp01(cg + sheen + rimSpec + innerGlow);
                 cb = ColorMath.Clamp01(cb + sheen + rimSpec + innerGlow);
 
-                float invA = 1f - cov;
-                dst[pi] = (byte)Math.Clamp((int)MathF.Round((cb * cov + (dst[pi] / 255f) * invA) * 255f), 0, 255);
-                dst[pi + 1] = (byte)Math.Clamp((int)MathF.Round((cg * cov + (dst[pi + 1] / 255f) * invA) * 255f), 0, 255);
-                dst[pi + 2] = (byte)Math.Clamp((int)MathF.Round((cr * cov + (dst[pi + 2] / 255f) * invA) * 255f), 0, 255);
-                dst[pi + 3] = (byte)Math.Clamp((int)MathF.Round((cov + (dst[pi + 3] / 255f) * invA) * 255f), 0, 255);
+                int pi = (row + x) * 4;
+                dst[pi] = (byte)Math.Clamp((int)MathF.Round(cb * cov * 255f), 0, 255);
+                dst[pi + 1] = (byte)Math.Clamp((int)MathF.Round(cg * cov * 255f), 0, 255);
+                dst[pi + 2] = (byte)Math.Clamp((int)MathF.Round(cr * cov * 255f), 0, 255);
+                dst[pi + 3] = (byte)Math.Clamp((int)MathF.Round(cov * 255f), 0, 255);
             }
         }
     }
 
-    private void DrawIdleContent(IntPtr g, float m, float s, uint colPrimary, uint colSecondary, uint colPlaceholder)
-    {
-        float pillH = IdleHeightDip * s;
-        float cy = m + pillH * 0.5f;
-
-        DrawMagnifierIcon(g, m + 25f * s, cy, 6.5f * s, s * 0.92f, colSecondary);
-
-        string ph = Localizer.T("spot_placeholder").TrimEnd('…', '.');
-        DrawText(g, ph, _fontSearch, new RECTF(m + 44f * s, m, (PillWidthDip - 58f) * s, pillH), colPlaceholder, _sfLeft);
-
-        if (_caretVisible)
-        {
-            GdipCreatePen1(colPrimary, 1.6f * s, 2, out IntPtr pen);
-            GdipDrawLine(g, pen, m + 40f * s, cy - 9.5f * s, m + 40f * s, cy + 9.5f * s);
-            GdipDeletePen(pen);
-        }
-
-        float circ = CircleSizeDip * s;
-        float gap = CircleGapDip * s;
-        float curX = m + PillWidthDip * s + gap;
-        float iconScale = s * 0.86f;
-        for (int i = 0; i < 4; i++)
-        {
-            float icx = curX + circ * 0.5f;
-            float icy = m + circ * 0.5f;
-            uint iconCol = _circleHoverAmt[i] > 0.35f ? colPrimary : colSecondary;
-            switch (i)
-            {
-                case 0: DrawAppsIcon(g, icx, icy, iconScale, iconCol); break;
-                case 1: DrawFolderIcon(g, icx, icy, iconScale, iconCol); break;
-                case 2: DrawLayersIcon(g, icx, icy, iconScale, iconCol); break;
-                case 3: DrawClipboardIcon(g, icx, icy, iconScale, iconCol); break;
-            }
-            curX += circ + gap;
-        }
-    }
-
-    private void DrawExpandedContent(
+    private void DrawContent(
         IntPtr g, float m, float cardW, float cardH, float s,
         uint colPrimary, uint colSecondary, uint colPlaceholder, uint colDivider, uint colChipBg, uint colSelBg)
     {
@@ -755,6 +747,7 @@ public sealed class NativeGlassSpotlight : IDisposable
         float cy = m + hdrH * 0.5f;
         float iconScale = s * 0.88f;
 
+        // Leading icon adapts smoothly only when user triggers Ctrl+1..4 filter
         switch (_filter)
         {
             case SpotlightCategory.Apps: DrawAppsIcon(g, m + 25f * s, cy, iconScale, colSecondary); break;
@@ -784,7 +777,7 @@ public sealed class NativeGlassSpotlight : IDisposable
         if (string.IsNullOrEmpty(_query))
         {
             string ph = Localizer.T("spot_placeholder").TrimEnd('…', '.');
-            DrawText(g, ph, _fontSearch, new RECTF(textX + 2f * s, m, cardW - (textX - m) - 20f * s, hdrH), colPlaceholder, _sfLeft);
+            DrawText(g, ph, _fontSearch, new RECTF(textX + 2f * s, m, cardW - (textX - m) - 22f * s, hdrH), colPlaceholder, _sfLeft);
             if (_caretVisible)
             {
                 GdipCreatePen1(colPrimary, 1.6f * s, 2, out IntPtr pen);
@@ -820,18 +813,16 @@ public sealed class NativeGlassSpotlight : IDisposable
             }
         }
 
-        // Only draw results body once card has expanded past header
+        if (!_isExpanded && cardH < (HeaderHeightDip + 18) * s) return;
         if (cardH < (HeaderHeightDip + 22) * s) return;
 
-        // Hairline divider
+        // Subtle divider hairline
         GdipCreatePen1(colDivider, 1f, 2, out IntPtr divPen);
         GdipDrawLine(g, divPen, m + 16f * s, m + hdrH, m + cardW - 16f * s, m + hdrH);
         GdipDeletePen(divPen);
 
-        // Clip below header so morphing height reveals rows cleanly without overflow!
         GdipSetClipRect(g, m, m + hdrH + 1f, cardW, Math.Max(0f, cardH - hdrH - 6f * s), 0);
 
-        // Apply cross-fade alpha to results colors for buttery transitions
         uint cPrim = ScaleAlpha(colPrimary, _contentFade);
         uint cSec = ScaleAlpha(colSecondary, _contentFade);
         uint cPh = ScaleAlpha(colPlaceholder, _contentFade);
@@ -840,7 +831,6 @@ public sealed class NativeGlassSpotlight : IDisposable
 
         float yCursor = m + hdrH + 6f * s;
 
-        // Gliding spring selection pill behind active/hovered row
         if (_selHighlightAlpha > 0.02f && _selHighlightY > 0f)
         {
             FillRoundRect(g, m + 8f * s, _selHighlightY * s, cardW - 16f * s, (RowHeightDip - 2f) * s, 11f * s, cSel);
@@ -923,6 +913,91 @@ public sealed class NativeGlassSpotlight : IDisposable
         uint a = (uint)Math.Clamp((int)MathF.Round(((argb >> 24) & 0xFF) * ColorMath.Clamp01(factor)), 0, 255);
         return (a << 24) | (argb & 0x00FFFFFFu);
     }
+
+    #region GDI Resource Management
+
+    private void EnsureDib(IntPtr screenDc, int w, int h)
+    {
+        if (_memDc == IntPtr.Zero) _memDc = CreateCompatibleDC(screenDc);
+        if (_dibBmp != IntPtr.Zero && _dibW == w && _dibH == h) return;
+
+        ReleaseDibBitmapOnly();
+        var bmi = new BITMAPINFOHEADER
+        {
+            biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
+            biWidth = w,
+            biHeight = -h,
+            biPlanes = 1,
+            biBitCount = 32,
+            biCompression = 0
+        };
+        _dibBmp = CreateDIBSection(_memDc, ref bmi, 0, out _dibBits, IntPtr.Zero, 0);
+        if (_dibBmp != IntPtr.Zero)
+        {
+            _dibOldBmp = SelectObject(_memDc, _dibBmp);
+            _dibW = w;
+            _dibH = h;
+        }
+    }
+
+    private void ReleaseDibBitmapOnly()
+    {
+        if (_dibOldBmp != IntPtr.Zero && _memDc != IntPtr.Zero) SelectObject(_memDc, _dibOldBmp);
+        if (_dibBmp != IntPtr.Zero) DeleteObject(_dibBmp);
+        _dibOldBmp = IntPtr.Zero;
+        _dibBmp = IntPtr.Zero;
+        _dibBits = IntPtr.Zero;
+        _dibW = _dibH = 0;
+    }
+
+    private void ReleaseDibGdi()
+    {
+        ReleaseDibBitmapOnly();
+        if (_memDc != IntPtr.Zero) { DeleteDC(_memDc); _memDc = IntPtr.Zero; }
+    }
+
+    private void EnsureCaptureGdi(IntPtr screenDc, int w, int h)
+    {
+        if (_capDc == IntPtr.Zero) _capDc = CreateCompatibleDC(screenDc);
+        if (_capBmp != IntPtr.Zero && _capBmpW == w && _capBmpH == h) return;
+
+        ReleaseCaptureBitmapOnly();
+        _capBmp = CreateCompatibleBitmap(screenDc, w, h);
+        if (_capBmp != IntPtr.Zero)
+        {
+            _capOldBmp = SelectObject(_capDc, _capBmp);
+            _capBmpW = w;
+            _capBmpH = h;
+        }
+    }
+
+    private void ReleaseCaptureBitmapOnly()
+    {
+        if (_capOldBmp != IntPtr.Zero && _capDc != IntPtr.Zero) SelectObject(_capDc, _capOldBmp);
+        if (_capBmp != IntPtr.Zero) DeleteObject(_capBmp);
+        _capOldBmp = IntPtr.Zero;
+        _capBmp = IntPtr.Zero;
+        _capBmpW = _capBmpH = 0;
+    }
+
+    private void ReleaseCaptureGdi()
+    {
+        ReleaseCaptureBitmapOnly();
+        if (_capDc != IntPtr.Zero) { DeleteDC(_capDc); _capDc = IntPtr.Zero; }
+    }
+
+    private void ReleaseBackdropBuffers()
+    {
+        _capRaw = null;
+        _prevCapRaw = null;
+        _sharpBg = null;
+        _smallBg = null;
+        _blurredBg = null;
+        _cachedFrameBgra = null;
+        _bgBufW = _bgBufH = 0;
+    }
+
+    #endregion
 
     #region Vector Icons
 
@@ -1091,7 +1166,7 @@ public sealed class NativeGlassSpotlight : IDisposable
         _filter = cat;
         _contentFade = 0.15f;
         _selHighlightY = -1f;
-        _targetHeightDip = Math.Max(_targetHeightDip, HeaderHeightDip + 110);
+        _targetHeightDip = Math.Max(_targetHeightDip, HeaderHeightDip + 108);
         _frameDirty = true;
         StartAnimTimer();
         RunSearchAsync(_query, _filter);
@@ -1135,6 +1210,10 @@ public sealed class NativeGlassSpotlight : IDisposable
                 else if (id == TIMER_ANIM)
                 {
                     OnAnimTick();
+                }
+                else if (id == TIMER_LIVE_BG)
+                {
+                    OnLiveBgTick();
                 }
                 return IntPtr.Zero;
 
@@ -1254,22 +1333,6 @@ public sealed class NativeGlassSpotlight : IDisposable
         }
     }
 
-    private int HitTestCircle(int mx, int my)
-    {
-        float s = (float)_dpiScale;
-        float m = MarginDip * s;
-        float circ = CircleSizeDip * s;
-        float gap = CircleGapDip * s;
-        float curX = m + PillWidthDip * s + gap;
-        if (my < m || my > m + circ) return -1;
-        for (int i = 0; i < 4; i++)
-        {
-            if (mx >= curX && mx <= curX + circ) return i;
-            curX += circ + gap;
-        }
-        return -1;
-    }
-
     private int HitTestRow(int mx, int my)
     {
         if (!_isExpanded) return -1;
@@ -1284,37 +1347,23 @@ public sealed class NativeGlassSpotlight : IDisposable
 
     private void HandleMouseMove(int mx, int my)
     {
-        if (!_isExpanded)
-        {
-            int c = HitTestCircle(mx, my);
-            if (c != _hoveredCircle) { _hoveredCircle = c; StartAnimTimer(); }
-        }
-        else
-        {
-            int r = HitTestRow(mx, my);
-            if (r != _hoveredRow) { _hoveredRow = r; StartAnimTimer(); }
-        }
+        if (!_isExpanded) return;
+        int r = HitTestRow(mx, my);
+        if (r != _hoveredRow) { _hoveredRow = r; StartAnimTimer(); }
     }
 
     private void HandleMouseDown(int mx, int my)
     {
-        if (!_isExpanded)
+        if (!_isExpanded) return;
+        float s = (float)_dpiScale;
+        float m = MarginDip * s;
+        if (_calcResult is not null && my >= m + (HeaderHeightDip + 6f) * s && my <= m + (HeaderHeightDip + 6f + CalcBannerHeightDip) * s)
         {
-            int c = HitTestCircle(mx, my);
-            if (c >= 0) EnterExpanded((SpotlightCategory)(c + 1));
+            ExecuteResult(_calcResult);
+            return;
         }
-        else
-        {
-            float s = (float)_dpiScale;
-            float m = MarginDip * s;
-            if (_calcResult is not null && my >= m + (HeaderHeightDip + 6f) * s && my <= m + (HeaderHeightDip + 6f + CalcBannerHeightDip) * s)
-            {
-                ExecuteResult(_calcResult);
-                return;
-            }
-            int r = HitTestRow(mx, my);
-            if (r >= 0) ExecuteResult(_results[r]);
-        }
+        int r = HitTestRow(mx, my);
+        if (r >= 0) ExecuteResult(_results[r]);
     }
 
     private void ExecuteResult(SpotlightResult r)
@@ -1449,6 +1498,7 @@ public sealed class NativeGlassSpotlight : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hWnd, nint nIDEvent, uint uElapse, IntPtr lpTimerFunc);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hWnd, nint uIDEvent);
     [DllImport("user32.dll")] private static extern bool LockWorkStation();
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
     [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
