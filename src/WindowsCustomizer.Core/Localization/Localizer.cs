@@ -272,7 +272,58 @@ public static class Localizer
             ["act_taskmgr"] = "Task Manager",
             ["act_terminal"] = "Windows Terminal",
             ["act_empty_bin"] = "Empty Recycle Bin",
-            ["act_lock"] = "Lock PC"
+            ["act_lock"] = "Lock PC",
+
+            // Taskbar Widgets
+            ["nav_widgets"] = "Taskbar Widgets",
+            ["wid_title"] = "Taskbar Widgets",
+            ["wid_subtitle"] = "Floating media player (Spotify, YouTube & more), photo/video frames, system & disk monitors, network/battery, clock, and focus timer — styled to match any taskbar.",
+            ["wid_enable"] = "Enable Taskbar Widgets",
+            ["wid_enable_desc"] = "Shows lightweight native widgets over or above your Windows taskbar. Uses zero extra CPU/RAM when disabled.",
+            ["wid_lock_positions"] = "Lock Widget Positions",
+            ["wid_lock_desc"] = "Prevents accidental dragging. Right-click any widget to reset or hide it.",
+            ["wid_topmost"] = "Keep Above Taskbar",
+            ["wid_topmost_desc"] = "Keeps widgets visible on top of the Windows taskbar without stealing focus.",
+            ["wid_reset_layout"] = "Reset Positions",
+            ["wid_add_section"] = "Add Widget",
+            ["wid_active_section"] = "Your Widgets",
+            ["wid_empty"] = "No widgets yet. Click any card above to add one to your taskbar.",
+            ["wid_type_media"] = "Media Player",
+            ["wid_type_photo"] = "Photo Frame",
+            ["wid_type_video"] = "Video Frame",
+            ["wid_type_sys"] = "System Monitor",
+            ["wid_type_disk"] = "Disk Monitor",
+            ["wid_type_net"] = "Network & Battery",
+            ["wid_type_clock"] = "Clock & Date",
+            ["wid_type_focus"] = "Focus Timer",
+            ["wid_size_compact"] = "Compact Pill",
+            ["wid_size_wide"] = "Wide Pill",
+            ["wid_size_square"] = "Square",
+            ["wid_size_rect"] = "Rectangle",
+            ["wid_size_large"] = "Large",
+            ["wid_style_fluent"] = "Vanilla Fluent",
+            ["wid_style_clear"] = "Transparent",
+            ["wid_style_blur"] = "Frosted Blur",
+            ["wid_style_glass"] = "Liquid Glass",
+            ["wid_style_solid"] = "Solid Minimal",
+            ["wid_pos_tbleft"] = "Taskbar Left",
+            ["wid_pos_tbright"] = "Taskbar Right",
+            ["wid_pos_ableft"] = "Above Left",
+            ["wid_pos_abright"] = "Above Right",
+            ["wid_pos_free"] = "Free (Dragged)",
+            ["wid_no_media"] = "Nothing playing",
+            ["wid_pick_photo"] = "Pick photo…",
+            ["wid_pick_video"] = "Pick video…",
+            ["wid_choose_file"] = "Choose File…",
+            ["wid_drive"] = "Drive",
+            ["wid_seconds"] = "Show Seconds",
+            ["wid_minutes"] = "Minutes",
+            ["wid_opacity"] = "Opacity",
+            ["wid_ctx_configure"] = "Configure Widgets…",
+            ["wid_ctx_reset_pos"] = "Reset Position to Taskbar",
+            ["wid_ctx_reset_timer"] = "Reset Timer",
+            ["wid_ctx_next_drive"] = "Switch Drive",
+            ["wid_ctx_hide"] = "Hide Widget"
         },
 
         ["uk-UA"] = new()
@@ -475,7 +526,57 @@ public static class Localizer
             ["act_taskmgr"] = "Диспетчер завдань",
             ["act_terminal"] = "Термінал Windows",
             ["act_empty_bin"] = "Очистити Кошик",
-            ["act_lock"] = "Заблокувати ПК"
+            ["act_lock"] = "Заблокувати ПК",
+
+            ["nav_widgets"] = "Віджети",
+            ["wid_title"] = "Віджети панелі задач",
+            ["wid_subtitle"] = "Плаваючий плеєр (Spotify, YouTube та ін.), фото- й відео-фрейми, монітор системи/дисків, мережа й батарея, годинник і таймер фокусу — у стилі твоєї панелі задач.",
+            ["wid_enable"] = "Увімкнути віджети панелі задач",
+            ["wid_enable_desc"] = "Відображає легкі нативні віджети на панелі задач або над нею. Коли вимкнено — 0% навантаження на CPU/ОЗП.",
+            ["wid_lock_positions"] = "Заблокувати позиції",
+            ["wid_lock_desc"] = "Захищає від випадкового перетягування. Правий клік по віджету — скидання або приховування.",
+            ["wid_topmost"] = "Поверх панелі задач",
+            ["wid_topmost_desc"] = "Тримає віджети поверх панелі задач Windows, не перехоплюючи фокус вікон.",
+            ["wid_reset_layout"] = "Скинути позиції",
+            ["wid_add_section"] = "Додати віджет",
+            ["wid_active_section"] = "Активні віджети",
+            ["wid_empty"] = "Ще немає віджетів. Натисни на будь-яку картку вище, щоб додати на панель задач.",
+            ["wid_type_media"] = "Плеєр",
+            ["wid_type_photo"] = "Фотофрейм",
+            ["wid_type_video"] = "Відеофрейм",
+            ["wid_type_sys"] = "Монітор системи",
+            ["wid_type_disk"] = "Монітор дисків",
+            ["wid_type_net"] = "Мережа й батарея",
+            ["wid_type_clock"] = "Годинник і дата",
+            ["wid_type_focus"] = "Таймер фокусу",
+            ["wid_size_compact"] = "Компактний",
+            ["wid_size_wide"] = "Широкий",
+            ["wid_size_square"] = "Квадратний",
+            ["wid_size_rect"] = "Прямокутний",
+            ["wid_size_large"] = "Великий",
+            ["wid_style_fluent"] = "Ванільний Windows",
+            ["wid_style_clear"] = "Прозорий",
+            ["wid_style_blur"] = "Блюр (матове скло)",
+            ["wid_style_glass"] = "Liquid Glass",
+            ["wid_style_solid"] = "Суцільний",
+            ["wid_pos_tbleft"] = "Зліва на панелі",
+            ["wid_pos_tbright"] = "Справа на панелі",
+            ["wid_pos_ableft"] = "Зліва над панеллю",
+            ["wid_pos_abright"] = "Справа над панеллю",
+            ["wid_pos_free"] = "Вільно (перетягнуто)",
+            ["wid_no_media"] = "Нічого не грає",
+            ["wid_pick_photo"] = "Вибрати фото…",
+            ["wid_pick_video"] = "Вибрати відео…",
+            ["wid_choose_file"] = "Вибрати файл…",
+            ["wid_drive"] = "Диск",
+            ["wid_seconds"] = "Секунди",
+            ["wid_minutes"] = "Хвилин",
+            ["wid_opacity"] = "Непрозорість",
+            ["wid_ctx_configure"] = "Налаштувати віджети…",
+            ["wid_ctx_reset_pos"] = "Повернути на панель задач",
+            ["wid_ctx_reset_timer"] = "Скинути таймер",
+            ["wid_ctx_next_drive"] = "Змінити диск",
+            ["wid_ctx_hide"] = "Сховати віджет"
         },
 
         ["de-DE"] = new()
@@ -598,7 +699,8 @@ public static class Localizer
             ["act_taskmgr"] = "Task Manager",
             ["act_terminal"] = "Windows Terminal",
             ["act_empty_bin"] = "Empty Recycle Bin",
-            ["act_lock"] = "Lock PC"
+            ["act_lock"] = "Lock PC",
+            ["nav_widgets"] = "Taskbar-Widgets"
         },
 
         ["es-ES"] = new()
@@ -679,7 +781,8 @@ public static class Localizer
             ["ctx_restore"] = "Restaurar icono original",
             ["ctx_color"] = "Color",
             ["ctx_style"] = "Estilo",
-            ["ctx_symbol"] = "Símbolo"
+            ["ctx_symbol"] = "Símbolo",
+            ["nav_widgets"] = "Widgets"
         },
 
         ["pl-PL"] = new()
@@ -760,7 +863,8 @@ public static class Localizer
             ["ctx_restore"] = "Przywróć oryginalną ikonę",
             ["ctx_color"] = "Kolor",
             ["ctx_style"] = "Styl",
-            ["ctx_symbol"] = "Symbol"
+            ["ctx_symbol"] = "Symbol",
+            ["nav_widgets"] = "Widżety"
         }
     };
 }

@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.8.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.9.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.8.0 — Live Real-Time Liquid Glass Spotlight (Clean Pill, Zero Shadow)&#x0a;• Removed all 4 side circular buttons — Spotlight is now a single clean, minimal floating pill (540×48); Ctrl+1–4 still filter categories anytime&#x0a;• Removed the dark outer drop shadow completely for a crisp, weightless Liquid Glass edge&#x0a;• Implemented TRUE LIVE real-time transparency (~30 fps) via WDA_EXCLUDEFROMCAPTURE + zero-allocation BitBlt &amp; smart frame diffing — videos and moving windows now blur &amp; refract live behind the pill (0% CPU on static screen or when hidden)&#x0a;• Kept silky 60fps open/close glide, height morphing, content cross-fade &amp; gliding row highlight"
+                        Text="v0.9.0 — Taskbar Widgets (Media Player, Photo/Video Frames, System, Disk, Network, Clock &amp; Focus Timer)&#x0a;• New Taskbar Widgets section with 8 native floating widgets — 0% CPU/RAM when turned off&#x0a;• Media Player widget (Spotify, YouTube &amp; browsers via SMTC) with cover art, title/artist, prev/play/pause/next, and conditional Like button (Spotify only via Alt+Shift+B)&#x0a;• Photo Frame (PNG/JPG/WEBP/GIF incl. animated GIF) &amp; muted looping Video Frame (MP4/WMV/MOV/WEBM/MKV)&#x0a;• System Monitor (CPU sparkline + RAM), Disk Monitor, Network speed &amp; Battery, Clock &amp; Date, and interactive Focus (Pomodoro) Timer&#x0a;• 5 sizes (Compact Pill, Wide Pill, Square, Rectangle, Large) &amp; 5 styles (Vanilla Fluent, Transparent, Frosted Blur, Liquid Glass, Solid Minimal)&#x0a;• Drag anywhere, lock positions, right-click quick menu, and auto-snap to your Windows taskbar"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
 using WindowsCustomizer.App.Views;
+using WindowsCustomizer.App.Widgets;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Spotlight;
@@ -23,6 +24,7 @@ public sealed partial class MainWindow : Window
     private readonly IntPtr _hwnd;
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
     private NativeGlassSpotlight? _spotlightWindow;
+    private WidgetManagerService? _widgetManager;
     private DispatcherTimer? _bannerTimer;
 
     public MainWindow(AppServices services)
@@ -62,6 +64,9 @@ public sealed partial class MainWindow : Window
             ConfigureSpotlight(true, _services.Settings.SpotlightHotkey);
         }
 
+        _widgetManager = new WidgetManagerService(_services, DispatcherQueue);
+        _widgetManager.Initialize();
+
         // Default to Home page
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo("home");
@@ -99,7 +104,14 @@ public sealed partial class MainWindow : Window
         _spotlightHotkey.Dispose();
         _spotlightWindow?.Dispose();
         _spotlightWindow = null;
+        _widgetManager?.Dispose();
+        _widgetManager = null;
     }
+
+    public void SetWidgetsEnabled(bool enabled) => _widgetManager?.SetEnabled(enabled);
+    public void SetWidgetsAlwaysOnTop(bool topMost) => _widgetManager?.UpdateAlwaysOnTop(topMost);
+    public void RebuildWidgetsAndSave() => _widgetManager?.SaveAndRebuild();
+    public void RedrawWidget(string id) => _widgetManager?.RedrawWidget(id);
 
     private void OnLanguageChanged(object? sender, string lang) =>
         DispatcherQueue.TryEnqueue(ApplyLocalization);
@@ -112,6 +124,7 @@ public sealed partial class MainWindow : Window
         NavAppearanceText.Text = Localizer.T("nav_appearance");
         NavFontsText.Text = Localizer.T("nav_fonts");
         NavSpotlightText.Text = Localizer.T("nav_spotlight");
+        NavWidgetsText.Text = Localizer.T("nav_widgets");
         NavUpdatesText.Text = Localizer.T("nav_updates");
         NavSettingsText.Text = Localizer.T("nav_settings");
     }
@@ -129,6 +142,7 @@ public sealed partial class MainWindow : Window
             "appearance" => typeof(AppearancePage),
             "fonts" => typeof(FontsPage),
             "spotlight" => typeof(SpotlightPage),
+            "widgets" => typeof(WidgetsPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)

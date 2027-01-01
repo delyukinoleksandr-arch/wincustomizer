@@ -47,6 +47,12 @@ public sealed class AppSettings
     public bool SpotlightClipboardHistory { get; set; } = true;
     public bool SpotlightWebSearch { get; set; } = true;
 
+    // Taskbar Widgets (Media Player, Photo/Video Frames, System/Disk/Net Monitor, Clock, Focus Timer)
+    public bool EnableTaskbarWidgets { get; set; } = false;
+    public bool WidgetsLockPositions { get; set; } = false;
+    public bool WidgetsAlwaysOnTop { get; set; } = true;
+    public List<WindowsCustomizer.Core.Widgets.TaskbarWidgetConfig> Widgets { get; set; } = new();
+
     public List<FolderCustomization> Folders { get; set; } = new();
     public List<SystemIconCustomization> SystemIcons { get; set; } = new();
     public List<AppShortcutCustomization> AppShortcuts { get; set; } = new();

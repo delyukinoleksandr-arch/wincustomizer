@@ -38,7 +38,7 @@
                     VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TitleVersionText"
-                        Text="v0.8.0"
+                        Text="v0.9.0"
                         FontSize="10"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Border>
@@ -115,6 +115,15 @@
                             <FontIcon Glyph="&#xE721;" FontSize="11.5" Foreground="White" />
                         </Border>
                         <TextBlock x:Name="NavSpotlightText" Text="Spotlight" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="widgets">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#0EA5E9">
+                            <FontIcon Glyph="&#xF246;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavWidgetsText" Text="Taskbar Widgets" FontSize="13.5" VerticalAlignment="Center" />
                     </StackPanel>
                 </NavigationViewItem>
             </NavigationView.MenuItems>

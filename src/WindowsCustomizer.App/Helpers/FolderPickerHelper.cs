@@ -48,6 +48,27 @@ public static class FolderPickerHelper
         picker.FileTypeFilter.Add(".webp");
         picker.FileTypeFilter.Add(".bmp");
         picker.FileTypeFilter.Add(".ico");
+        picker.FileTypeFilter.Add(".gif");
+
+        IntPtr hwnd = WindowNative.GetWindowHandle(ownerWindow);
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
+
+    public static async Task<string?> PickVideoAsync(Window ownerWindow)
+    {
+        var picker = new FileOpenPicker
+        {
+            SuggestedStartLocation = PickerLocationId.VideosLibrary
+        };
+        picker.FileTypeFilter.Add(".mp4");
+        picker.FileTypeFilter.Add(".wmv");
+        picker.FileTypeFilter.Add(".mov");
+        picker.FileTypeFilter.Add(".webm");
+        picker.FileTypeFilter.Add(".mkv");
+        picker.FileTypeFilter.Add(".avi");
 
         IntPtr hwnd = WindowNative.GetWindowHandle(ownerWindow);
         InitializeWithWindow.Initialize(picker, hwnd);

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.WidgetsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="820" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="WidTitleText" Text="Taskbar Widgets" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="WidSubtitleText" Text="Floating media player, photo/video frames, system &amp; disk monitors, network/battery, clock, and focus timer — styled to match any taskbar." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <!-- Master Settings Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="WidEnableTitle" Text="Enable Taskbar Widgets" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="WidEnableDesc" Text="Shows lightweight native widgets over or above your Windows taskbar. Uses zero extra CPU/RAM when disabled." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EnableWidgetsToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="On" OffContent="Off" Toggled="OnEnableWidgetsToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="WidLockTitle" Text="Lock Widget Positions" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="WidLockDesc" Text="Prevents accidental dragging. Right-click any widget to reset or hide it." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="LockPositionsToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent="" Toggled="OnLockToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="WidTopTitle" Text="Keep Above Taskbar" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="WidTopDesc" Text="Keeps widgets visible on top of the Windows taskbar without stealing focus." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="AlwaysOnTopToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent="" Toggled="OnTopMostToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="10" Padding="20,12">
+                        <Button x:Name="ResetLayoutBtn" Content="Reset Positions" CornerRadius="8" Padding="14,7" Click="OnResetLayoutClicked" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Quick Add Gallery -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="WidAddSection" Text="Add Widget" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <Grid ColumnSpacing="10" RowSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Button Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="MediaPlayer">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#EC4899" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xEC4F;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddMediaText" Text="Media Player" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="PhotoFrame">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#F59E0B" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE91B;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddPhotoText" Text="Photo Frame" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="0" Grid.Column="2" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="VideoWidget">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#EF4444" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE714;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddVideoText" Text="Video Frame" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="0" Grid.Column="3" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="SystemMonitor">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#0EA5E9" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddSysText" Text="System Monitor" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="DiskMonitor">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#6366F1" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xEDA2;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddDiskText" Text="Disk Monitor" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="NetworkMonitor">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#10B981" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE701;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddNetText" Text="Network &amp; Battery" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="ClockWidget">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#3B82F6" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE823;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddClockText" Text="Clock &amp; Date" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Grid.Row="1" Grid.Column="3" HorizontalAlignment="Stretch" Padding="12,12" CornerRadius="10" Click="OnQuickAddClicked" Tag="FocusTimer">
+                        <StackPanel Spacing="5" HorizontalAlignment="Center">
+                            <Border Width="28" Height="28" CornerRadius="8" Background="#8B5CF6" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE916;" FontSize="13" Foreground="White" />
+                            </Border>
+                            <TextBlock x:Name="AddFocusText" Text="Focus Timer" FontSize="12" FontWeight="Medium" TextAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </StackPanel>
+
+            <!-- Active Widgets Config List -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="WidActiveSection" Text="Your Widgets" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <TextBlock x:Name="WidEmptyText" Text="No widgets yet. Click any card above to add one to your taskbar." FontSize="12.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="4,0,0,0" Visibility="Collapsed" />
+                <StackPanel x:Name="WidgetsListPanel" Spacing="10" />
+            </StackPanel>
+
+            <TextBlock
+                Text="Tip: Spotify Liked button appears automatically only when Spotify is playing (uses Spotify's built-in Alt+Shift+B shortcut). Frosted Blur &amp; Liquid Glass use live WDA_EXCLUDEFROMCAPTURE backdrop blur; Transparent, Vanilla Fluent &amp; Solid work cleanly inside screenshots too."
+                FontSize="11.5"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>
