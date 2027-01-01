@@ -216,7 +216,9 @@ public sealed class NativeQuickLookWindow : IDisposable
                     dynamic? items = doc?.SelectedItems();
                     if (items is not null && items.Count > 0)
                     {
+#pragma warning disable CS8602
                         string? p = items.Item(0)?.Path;
+#pragma warning restore CS8602
                         if (!string.IsNullOrWhiteSpace(p) && (File.Exists(p) || Directory.Exists(p)))
                             return p;
                     }

@@ -30,6 +30,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
     private const uint CMD_REVEAL = 3003;
     private const uint CMD_REMOVE_FROM_FOLDER = 3004;
     private const uint CMD_HIDE_APP = 3005;
+    private const uint CMD_UNGROUP_FOLDER = 3006;
 
     private static readonly WndProcDelegate StaticProc = StaticWindowProc;
     private static NativeLaunchpadWindow? _active;
@@ -61,6 +62,9 @@ public sealed class NativeLaunchpadWindow : IDisposable
     private int _targetPage;
     private float _folderOpenT; // 0 = closed, 1 = open
     private LaunchpadEntry? _openFolder;
+    private LaunchpadEntry? _closingFolder; // kept during close animation so it smoothly zooms out!
+    private LaunchpadAppEntry? _dragFromFolderKid;
+    private long _lastAsyncBatchRedrawMs;
     private string _hoveredId = string.Empty;
     private bool _dirty = true;
 
@@ -318,16 +322,24 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 if (_disposed) break;
                 var img = HighResIconExtractor.GetIcon(p, 128);
                 lock (_icons) _icons[p] = img;
-                if (++batch % 8 == 0 && _visible)
+                long now = Environment.TickCount64;
+                if (++batch % 12 == 0 && _visible && now - _lastAsyncBatchRedrawMs > 260)
                 {
+                    _lastAsyncBatchRedrawMs = now;
                     _dirty = true;
-                    App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => { if (_visible && !_disposed) RenderAndCommit(); });
+                    App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (_visible && !_disposed && !_animActive) RenderAndCommit();
+                    });
                 }
             }
             if (_visible)
             {
                 _dirty = true;
-                App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => { if (_visible && !_disposed) RenderAndCommit(); });
+                App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (_visible && !_disposed) RenderAndCommit();
+                });
             }
         });
     }
@@ -472,11 +484,11 @@ public sealed class NativeLaunchpadWindow : IDisposable
             _dirty = true;
         }
 
-        // Smooth folder open/close zoom
+        // Smooth folder open/close zoom (keeps _closingFolder alive until t hits 0!)
         float targetF = _openFolder is not null ? 1f : 0f;
         if (MathF.Abs(targetF - _folderOpenT) > 0.005f)
         {
-            float k = 1f - MathF.Exp(-16f * dt);
+            float k = 1f - MathF.Exp(-15f * dt);
             _folderOpenT += (targetF - _folderOpenT) * k;
             _dirty = true;
             needMore = true;
@@ -484,6 +496,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
         else if (_folderOpenT != targetF)
         {
             _folderOpenT = targetF;
+            if (targetF == 0f) _closingFolder = null;
             _dirty = true;
         }
 
@@ -554,10 +567,11 @@ public sealed class NativeLaunchpadWindow : IDisposable
 
                 GdipRestoreGraphics(g, saved);
 
-                // 3. Expanded Folder modal (frosted glass overlay)
-                if (_folderOpenT > 0.01f && _openFolder is not null)
+                // 3. Expanded Liquid Glass Folder modal (animates smoothly both opening AND closing!)
+                var modalFolder = _openFolder ?? _closingFolder;
+                if (_folderOpenT > 0.01f && modalFolder is not null)
                 {
-                    DrawOpenFolderModal(g, w, h, s, _openFolder, _folderOpenT);
+                    DrawOpenFolderModal(g, w, h, s, modalFolder, _folderOpenT);
                 }
 
                 // 4. Dragged floating icon on top
@@ -565,6 +579,11 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 {
                     float dSz = 78f * s;
                     DrawEntryVisual(g, _dragItem, _curX - dSz * 0.5f, _curY - dSz * 0.5f, dSz, s, 1.0f, showLabel: false);
+                }
+                else if (_dragging && _dragFromFolderKid is not null)
+                {
+                    float dSz = 78f * s;
+                    DrawAppIcon(g, _dragFromFolderKid.Path, _dragFromFolderKid.Name, _curX - dSz * 0.5f, _curY - dSz * 0.5f, dSz, s, 1.0f);
                 }
             }
             finally { GdipDeleteGraphics(g); }
@@ -747,26 +766,43 @@ public sealed class NativeLaunchpadWindow : IDisposable
 
     private void DrawOpenFolderModal(IntPtr g, int w, int h, float s, LaunchpadEntry folder, float t)
     {
-        // Dim scrim
-        uint scrim = (uint)((int)(t * 115) << 24);
+        // Soft macOS dimmed backdrop scrim
+        uint scrim = (uint)((int)(t * 128) << 24) | 0x06080Eu;
         GdipCreateSolidFill(scrim, out IntPtr sb);
         GdipFillRectangle(g, sb, 0, 0, w, h);
         GdipDeleteBrush(sb);
 
-        float scale = 0.85f + 0.15f * t;
-        float cardW = Math.Min(w * 0.72f, 640f * s) * scale;
-        float cardH = Math.Min(h * 0.62f, 440f * s) * scale;
+        float ease = 1f - MathF.Pow(1f - Math.Clamp(t, 0f, 1f), 2.5f);
+        float scale = 0.82f + 0.18f * ease;
+        float cardW = Math.Min(w * 0.72f, 650f * s) * scale;
+        float cardH = Math.Min(h * 0.62f, 448f * s) * scale;
         float cx = (w - cardW) * 0.5f, cy = (h - cardH) * 0.5f;
 
-        // Title above folder card
-        DrawText(g, folder.Name, _fontFolderTitle, new RECTF(cx, cy - 54f * s, cardW, 42f * s), (uint)((int)(t * 245) << 24) | 0xFFFFFFu, _sfCenter);
+        // Folder Title pill above the glass box
+        DrawText(g, folder.Name, _fontFolderTitle, new RECTF(cx, cy - 56f * s, cardW, 42f * s), ((uint)((int)(t * 248) << 24) | 0xFFFFFFu), _sfCenter);
 
-        // Frosted glass folder box
-        FillRoundRect(g, cx, cy, cardW, cardH, 32f * s, ((uint)((int)(t * 92) << 24) | 0xFFFFFFu));
-        StrokeRoundRect(g, cx, cy, cardW, cardH, 32f * s, ((uint)((int)(t * 115) << 24) | 0xFFFFFFu), 1.3f);
+        // Multi-layer Apple Liquid Glass folder surface:
+        // 1. Soft dark depth halo
+        FillRoundRect(g, cx + 2f * s, cy + 12f * s, cardW - 4f * s, cardH - 4f * s, 34f * s, ((uint)((int)(t * 78) << 24) | 0x000000u));
+        // 2. Frosted dark-tinted core glass (readable on BOTH bright and dark wallpapers!)
+        FillRoundRect(g, cx, cy, cardW, cardH, 32f * s, ((uint)((int)(t * 168) << 24) | 0x1E222Cu));
+        // 3. Translucent luminous inner wash
+        FillRoundRect(g, cx + 1.5f * s, cy + 1.5f * s, cardW - 3f * s, cardH - 3f * s, 31f * s, ((uint)((int)(t * 48) << 24) | 0xFFFFFFu));
+        // 4. Delicate top Liquid Glass sheen band
+        FillRoundRect(g, cx + 18f * s, cy + 2f * s, cardW - 36f * s, Math.Max(14f * s, cardH * 0.16f), 20f * s, ((uint)((int)(t * 28) << 24) | 0xFFFFFFu));
+        // 5. Crisp Fresnel specular rim
+        StrokeRoundRect(g, cx + 0.5f, cy + 0.5f, cardW - 1f, cardH - 1f, 32f * s, ((uint)((int)(t * 135) << 24) | 0xFFFFFFu), 1.4f);
+
+        // Clear "Ungroup" button pill in top-right corner of folder modal
+        float ugW = 104f * s, ugH = 26f * s;
+        float ugX = cx + cardW - ugW - 18f * s, ugY = cy + 16f * s;
+        FillRoundRect(g, ugX, ugY, ugW, ugH, 13f * s, ((uint)((int)(t * 58) << 24) | 0xFFFFFFu));
+        StrokeRoundRect(g, ugX, ugY, ugW, ugH, 13f * s, ((uint)((int)(t * 90) << 24) | 0xFFFFFFu), 1f);
+        DrawText(g, Localizer.T("lp_ungroup"), _fontLabel, new RECTF(ugX, ugY + 3f * s, ugW, ugH), ((uint)((int)(t * 238) << 24) | 0xFFFFFFu), _sfLabel);
 
         int fCols = 4;
-        float pad = 28f * s;
+        float pad = 32f * s;
+        float topOff = 48f * s;
         float cw = (cardW - pad * 2) / fCols;
         float ch = 112f * s;
         float iconSz = 60f * s;
@@ -774,13 +810,42 @@ public sealed class NativeLaunchpadWindow : IDisposable
         for (int i = 0; i < folder.Children.Count; i++)
         {
             var kid = folder.Children[i];
+            if (_dragging && ReferenceEquals(kid, _dragFromFolderKid)) continue;
             int c = i % fCols, r = i / fCols;
             float kx = cx + pad + c * cw + cw * 0.5f;
-            float ky = cy + pad + r * ch + 40f * s;
+            float ky = cy + topOff + r * ch + 40f * s;
             if (ky + 40f * s > cy + cardH) break;
             DrawAppIcon(g, kid.Path, kid.Name, kx - iconSz * 0.5f, ky - iconSz * 0.5f, iconSz, s, t);
-            DrawText(g, kid.Name, _fontLabel, new RECTF(kx - cw * 0.45f, ky + iconSz * 0.5f + 7f * s, cw * 0.9f, 28f * s), (uint)((int)(t * 245) << 24) | 0xFFFFFFu, _sfLabel);
+            DrawText(g, kid.Name, _fontLabel, new RECTF(kx - cw * 0.45f, ky + iconSz * 0.5f + 7f * s, cw * 0.9f, 28f * s), ((uint)((int)(t * 245) << 24) | 0xFFFFFFu), _sfLabel);
         }
+
+        // Subtle hint at bottom: drag outside folder to remove
+        DrawText(g, Localizer.T("lp_folder_hint"), _fontLabel, new RECTF(cx, cy + cardH - 26f * s, cardW, 20f * s), ((uint)((int)(t * 140) << 24) | 0xDCE6F5u), _sfLabel);
+    }
+
+    private void UngroupFolder(LaunchpadEntry folder)
+    {
+        if (_targetPage >= 0 && _targetPage < _layout.Pages.Count)
+        {
+            var page = _layout.Pages[_targetPage];
+            int idx = page.IndexOf(folder);
+            if (idx >= 0) page.RemoveAt(idx);
+            int insertAt = idx >= 0 ? idx : page.Count;
+            foreach (var kid in folder.Children)
+            {
+                page.Insert(Math.Min(insertAt++, page.Count), new LaunchpadEntry
+                {
+                    Id = kid.Id, Name = kid.Name, Path = kid.Path,
+                    IsStoreApp = kid.IsStoreApp, LaunchUri = kid.LaunchUri, Category = kid.Category
+                });
+            }
+        }
+        _closingFolder = null;
+        _openFolder = null;
+        _folderOpenT = 0f;
+        _store.Save(_layout);
+        _dirty = true;
+        RenderAndCommit();
     }
 
     #region Hit Testing & Input
@@ -808,20 +873,43 @@ public sealed class NativeLaunchpadWindow : IDisposable
     {
         if (_openFolder is null) return null;
         float s = _dpiScale;
-        float cardW = Math.Min(_scrW * 0.72f, 640f * s);
-        float cardH = Math.Min(_scrH * 0.62f, 440f * s);
+        float cardW = Math.Min(_scrW * 0.72f, 650f * s);
+        float cardH = Math.Min(_scrH * 0.62f, 448f * s);
         float cx = (_scrW - cardW) * 0.5f, cy = (_scrH - cardH) * 0.5f;
         if (mx < cx || mx > cx + cardW || my < cy || my > cy + cardH) return null;
 
         int fCols = 4;
-        float pad = 28f * s;
+        float pad = 32f * s;
+        float topOff = 48f * s;
         float cw = (cardW - pad * 2) / fCols;
         float ch = 112f * s;
         int col = (int)((mx - (cx + pad)) / cw);
-        int row = (int)((my - (cy + pad)) / ch);
+        int row = (int)((my - (cy + topOff)) / ch);
         if (col < 0 || col >= fCols || row < 0) return null;
         int idx = row * fCols + col;
         return idx >= 0 && idx < _openFolder.Children.Count ? _openFolder.Children[idx] : null;
+    }
+
+    private bool HitTestOpenFolderUngroupBtn(int mx, int my)
+    {
+        if (_openFolder is null) return false;
+        float s = _dpiScale;
+        float cardW = Math.Min(_scrW * 0.72f, 650f * s);
+        float cardH = Math.Min(_scrH * 0.62f, 448f * s);
+        float cx = (_scrW - cardW) * 0.5f, cy = (_scrH - cardH) * 0.5f;
+        float ugW = 104f * s, ugH = 26f * s;
+        float ugX = cx + cardW - ugW - 18f * s, ugY = cy + 16f * s;
+        return mx >= ugX && mx <= ugX + ugW && my >= ugY && my <= ugY + ugH;
+    }
+
+    private bool IsInsideOpenFolderCard(int mx, int my)
+    {
+        if (_openFolder is null) return false;
+        float s = _dpiScale;
+        float cardW = Math.Min(_scrW * 0.72f, 650f * s);
+        float cardH = Math.Min(_scrH * 0.62f, 448f * s);
+        float cx = (_scrW - cardW) * 0.5f, cy = (_scrH - cardH) * 0.5f;
+        return mx >= cx && mx <= cx + cardW && my >= cy && my <= cy + cardH;
     }
 
     private int HitTestPageDot(int mx, int my)
@@ -893,7 +981,9 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 {
                     if (Math.Abs(mx - _downX) > 10 || Math.Abs(my - _downY) > 10)
                     {
-                        if (_dragItem is not null && string.IsNullOrEmpty(_query) && _openFolder is null)
+                        if (_dragFromFolderKid is not null && _openFolder is not null)
+                            _dragging = true;
+                        else if (_dragItem is not null && string.IsNullOrEmpty(_query) && _openFolder is null)
                             _dragging = true;
                         else if (_openFolder is null && string.IsNullOrEmpty(_query))
                             _swipingBg = true;
@@ -925,7 +1015,13 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 _dragging = false;
                 _swipingBg = false;
                 _swipeStartPage = _pageOffset;
-                if (_openFolder is null)
+                _dragItem = null;
+                _dragFromFolderKid = null;
+                if (_openFolder is not null)
+                {
+                    _dragFromFolderKid = HitTestOpenFolderChild(_downX, _downY);
+                }
+                else
                 {
                     var (idx, entry, _) = HitTestGrid(_downX, _downY);
                     _dragItem = entry;
@@ -944,6 +1040,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 _dragging = false;
                 _swipingBg = false;
                 _dragItem = null;
+                _dragFromFolderKid = null;
                 return IntPtr.Zero;
 
             case WM_RBUTTONUP:
@@ -1011,12 +1108,60 @@ public sealed class NativeLaunchpadWindow : IDisposable
             return;
         }
 
+        // Dragging an app OUT of an open folder moves it back onto the Launchpad grid!
+        if (_dragging && _dragFromFolderKid is not null && _openFolder is not null)
+        {
+            if (!IsInsideOpenFolderCard(x, y))
+            {
+                var kid = _dragFromFolderKid;
+                _openFolder.Children.Remove(kid);
+                if (_targetPage >= 0 && _targetPage < _layout.Pages.Count)
+                {
+                    _layout.Pages[_targetPage].Add(new LaunchpadEntry
+                    {
+                        Id = kid.Id, Name = kid.Name, Path = kid.Path,
+                        IsStoreApp = kid.IsStoreApp, LaunchUri = kid.LaunchUri, Category = kid.Category
+                    });
+                    if (_openFolder.Children.Count <= 1)
+                    {
+                        foreach (var lastKid in _openFolder.Children)
+                        {
+                            _layout.Pages[_targetPage].Add(new LaunchpadEntry
+                            {
+                                Id = lastKid.Id, Name = lastKid.Name, Path = lastKid.Path,
+                                IsStoreApp = lastKid.IsStoreApp, LaunchUri = lastKid.LaunchUri, Category = lastKid.Category
+                            });
+                        }
+                        _layout.Pages[_targetPage].Remove(_openFolder);
+                        _closingFolder = null;
+                        _openFolder = null;
+                        _folderOpenT = 0f;
+                    }
+                }
+                _store.Save(_layout);
+            }
+            _dirty = true;
+            RenderAndCommit();
+            return;
+        }
+
         // Open folder modal active?
         if (_openFolder is not null)
         {
+            if (HitTestOpenFolderUngroupBtn(x, y))
+            {
+                UngroupFolder(_openFolder);
+                return;
+            }
             var kid = HitTestOpenFolderChild(x, y);
             if (kid is not null) LaunchPath(kid.Path);
-            else { _openFolder = null; StartAnim(); }
+            else if (!IsInsideOpenFolderCard(x, y))
+            {
+                // Close ONLY the folder smoothly (do NOT close Launchpad!)
+                _closingFolder = _openFolder;
+                _openFolder = null;
+                StartAnim();
+            }
             return;
         }
 
@@ -1028,15 +1173,19 @@ public sealed class NativeLaunchpadWindow : IDisposable
         var (_, entry, _) = HitTestGrid(x, y);
         if (entry is not null)
         {
-            if (entry.IsFolder) { _openFolder = entry; StartAnim(); }
+            if (entry.IsFolder) { _closingFolder = null; _openFolder = entry; StartAnim(); }
             else LaunchPath(entry.Path);
             return;
         }
 
-        // Clicked empty space -> close unless inside search bar
+        // Clicked inside search bar -> keep open
         float s = _dpiScale;
         float bw = 276f * s, bh = 36f * s, bx = (_scrW - bw) * 0.5f, by = 34f * s;
-        if (!(x >= bx && x <= bx + bw && y >= by && y <= by + bh))
+        if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return;
+
+        // Only close when clicking the far outer margins (above/below the grid), never accidental clicks between icons!
+        var grid = GetGridBounds(_scrW, _scrH, s);
+        if (x < grid.X || x > grid.X + grid.Width || y > grid.Y + grid.Height + 16f * s)
             HideLaunchpad();
     }
 
@@ -1057,6 +1206,24 @@ public sealed class NativeLaunchpadWindow : IDisposable
         else
         {
             var (_, entry, _) = HitTestGrid(x, y);
+            if (entry is not null && entry.IsFolder)
+            {
+                IntPtr fmenu = CreatePopupMenu();
+                if (fmenu != IntPtr.Zero)
+                {
+                    try
+                    {
+                        AppendMenu(fmenu, 0, CMD_UNGROUP_FOLDER, Localizer.T("lp_ungroup"));
+                        GetCursorPos(out var fpt);
+                        SetForegroundWindow(_hwnd);
+                        uint fcmd = TrackPopupMenu(fmenu, 0x0002 | 0x0080 | 0x0100, fpt.X, fpt.Y, 0, _hwnd, IntPtr.Zero);
+                        PostMessage(_hwnd, 0, IntPtr.Zero, IntPtr.Zero);
+                        if (fcmd == CMD_UNGROUP_FOLDER) UngroupFolder(entry);
+                    }
+                    finally { DestroyMenu(fmenu); }
+                }
+                return;
+            }
             if (entry is not null && !entry.IsFolder)
             {
                 topEntry = entry;
@@ -1136,7 +1303,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
     {
         if (vk == 0x1B) // Esc
         {
-            if (_openFolder is not null) { _openFolder = null; StartAnim(); }
+            if (_openFolder is not null) { _closingFolder = _openFolder; _openFolder = null; StartAnim(); }
             else if (!string.IsNullOrEmpty(_query)) { _query = string.Empty; _searchResults.Clear(); _dirty = true; RenderAndCommit(); }
             else HideLaunchpad();
             return;

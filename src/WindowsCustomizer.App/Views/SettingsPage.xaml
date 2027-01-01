@@ -119,27 +119,49 @@
             <StackPanel Spacing="8">
                 <TextBlock x:Name="SecAppText" Text="Application" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
 
-                <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
-                    <Grid x:Name="ResetGrid" ColumnSpacing="16" RowSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition x:Name="ResetBtnCol" Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                    <StackPanel>
+                        <!-- Row: Performance Mode -->
+                        <Grid Padding="20,14" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock x:Name="PerfTitle" Text="Performance Mode" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="PerfDesc" Text="Auto-tunes blur resolution &amp; animation cost so Windows Customizer runs smoothly even on low-end laptops." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox x:Name="PerfCombo" Grid.Column="1" Width="178" VerticalAlignment="Center">
+                                <ComboBoxItem Content="Auto" Tag="Auto" />
+                                <ComboBoxItem Content="High Quality" Tag="Quality" />
+                                <ComboBoxItem Content="Low-End / Fast" Tag="LowEnd" />
+                            </ComboBox>
+                        </Grid>
 
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock x:Name="ResetTitle" Text="Reset Application Settings" FontSize="14" FontWeight="Medium" />
-                            <TextBlock x:Name="ResetDesc" Text="Resets UI preferences to defaults while keeping your customized folders and backups intact." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                        <StackPanel x:Name="ResetActionsPanel" Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button x:Name="ResetSettingsBtn" Content="Reset Settings" CornerRadius="8" Padding="14,7" Click="OnResetSettingsClicked" />
-                            <Button x:Name="QuitBtn" Content="Quit App" CornerRadius="8" Padding="14,7" Click="OnQuitAppClicked" />
-                        </StackPanel>
-                    </Grid>
+                        <!-- Row: Reset / Quit -->
+                        <Grid x:Name="ResetGrid" Padding="20,16" ColumnSpacing="16" RowSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="ResetBtnCol" Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock x:Name="ResetTitle" Text="Reset Application Settings" FontSize="14" FontWeight="Medium" />
+                                <TextBlock x:Name="ResetDesc" Text="Resets UI preferences to defaults while keeping your customized folders and backups intact." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="ResetActionsPanel" Grid.Column="1" Grid.Row="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Button x:Name="ResetSettingsBtn" Content="Reset Settings" CornerRadius="8" Padding="14,7" Click="OnResetSettingsClicked" />
+                                <Button x:Name="QuitBtn" Content="Quit App" CornerRadius="8" Padding="14,7" Click="OnQuitAppClicked" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
                 </Border>
             </StackPanel>
 

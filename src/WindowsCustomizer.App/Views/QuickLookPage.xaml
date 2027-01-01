@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.QuickLookPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="TitleText" Text="Quick Look" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="SubtitleText" Text="Select any file or folder in File Explorer or on the Desktop and press Spacebar to preview it instantly without launching an app." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock x:Name="EnableTitle" Text="Enable Quick Look (Spacebar Preview)" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock x:Name="EnableDesc" Text="Works safely only inside Explorer &amp; Desktop and automatically ignores text rename/search boxes." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="QuickLookToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="SUPPORTED PREVIEWS" Style="{StaticResource SectionEyebrowStyle}" />
+                    <TextBlock Text="• Images — PNG, JPG, JPEG, WEBP, BMP, GIF, ICO, TIFF (with resolution &amp; file size)" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="• Folders — instant contents list, folder/file counts &amp; sizes without opening Explorer" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="• Text &amp; Code — TXT, MD, JSON, XML, CS, JS, TS, PY, HTML, CSS, CSV, LOG, YAML, INI" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="• Other files (incl. Video &amp; Archives) — large native preview icon, metadata &amp; Open button" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="Controls: Space / Esc to close · Enter to open in default app" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

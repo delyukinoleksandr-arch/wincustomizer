@@ -387,7 +387,15 @@ public static class Localizer
 
             // v1.2.0: Trackpad, macOS Extras (Edge Light, Privacy, Quick Look, Cursor, Perf), Launchpad v2
             ["nav_trackpad"] = "Trackpad",
-            ["nav_macos"] = "macOS Extras",
+            ["nav_edgelight"] = "Edge Light",
+            ["nav_privacy"] = "Privacy",
+            ["nav_quicklook"] = "Quick Look",
+            ["nav_cursor"] = "Cursor",
+            ["lp_ungroup"] = "Ungroup",
+            ["lp_folder_hint"] = "Drag an app outside the folder to remove it",
+            ["tp_drag_title"] = "Three-Finger Drag",
+            ["tp_drag_desc"] = "Move windows or select text with three fingers without holding click (like macOS Accessibility).",
+            ["tp_live_idle"] = "0f · Idle",
             ["lp_hide_app"] = "Hide from Launchpad",
             ["lp_store_title"] = "Include Microsoft Store Apps",
             ["lp_store_desc"] = "Includes UWP / MSIX apps from shell:AppsFolder alongside Win32 apps.",
@@ -748,7 +756,15 @@ public static class Localizer
             ["hotkey_not_registered"] = "Комбінація {0} уже зайнята іншою програмою.",
 
             ["nav_trackpad"] = "Трекпад",
-            ["nav_macos"] = "Фішки macOS",
+            ["nav_edgelight"] = "Edge Light",
+            ["nav_privacy"] = "Приватність",
+            ["nav_quicklook"] = "Quick Look",
+            ["nav_cursor"] = "Курсор",
+            ["lp_ungroup"] = "Розгрупувати",
+            ["lp_folder_hint"] = "Перетягни програму за межі папки, щоб прибрати її",
+            ["tp_drag_title"] = "Перетягування трьома пальцями",
+            ["tp_drag_desc"] = "Переміщуй вікна або виділяй текст трьома пальцями без утримання кнопки (як у macOS).",
+            ["tp_live_idle"] = "0п · Очікування",
             ["lp_hide_app"] = "Приховати з Launchpad",
             ["lp_store_title"] = "Програми Microsoft Store",
             ["lp_store_desc"] = "Додає UWP / MSIX-додатки із shell:AppsFolder разом із Win32-програмами.",
@@ -921,7 +937,10 @@ public static class Localizer
             ["act_lock"] = "Lock PC",
             ["nav_launchpad"] = "Launchpad",
             ["nav_trackpad"] = "Trackpad",
-            ["nav_macos"] = "macOS-Extras"
+            ["nav_edgelight"] = "Edge Light",
+            ["nav_privacy"] = "Datenschutz",
+            ["nav_quicklook"] = "Quick Look",
+            ["nav_cursor"] = "Mauszeiger"
         },
 
         ["es-ES"] = new()
@@ -1005,7 +1024,10 @@ public static class Localizer
             ["ctx_symbol"] = "Símbolo",
             ["nav_launchpad"] = "Launchpad",
             ["nav_trackpad"] = "Trackpad",
-            ["nav_macos"] = "Extras macOS"
+            ["nav_edgelight"] = "Edge Light",
+            ["nav_privacy"] = "Privacidad",
+            ["nav_quicklook"] = "Quick Look",
+            ["nav_cursor"] = "Cursor"
         },
 
         ["pl-PL"] = new()
@@ -1089,7 +1111,10 @@ public static class Localizer
             ["ctx_symbol"] = "Symbol",
             ["nav_launchpad"] = "Launchpad",
             ["nav_trackpad"] = "Gładzik",
-            ["nav_macos"] = "Dodatki macOS"
+            ["nav_edgelight"] = "Edge Light",
+            ["nav_privacy"] = "Prywatność",
+            ["nav_quicklook"] = "Quick Look",
+            ["nav_cursor"] = "Kursor"
         }
     };
 }

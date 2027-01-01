@@ -9,13 +9,27 @@ namespace WindowsCustomizer.App.Views;
 
 public sealed partial class TrackpadPage : Page
 {
-    private bool _loading;
+    private bool _loading = true;
+    private string? _lastGesture;
 
     public TrackpadPage()
     {
         InitializeComponent();
+
+        // Attach handlers ONLY after InitializeComponent() completes
+        EnableGesturesToggle.Toggled += OnEnableGesturesToggled;
+        ThreeFingerDragToggle.Toggled += OnThreeFingerDragToggled;
+        SwipeUpCombo.SelectionChanged += OnGestureActionChanged;
+        SwipeDownCombo.SelectionChanged += OnGestureActionChanged;
+        SwipeHCombo.SelectionChanged += OnGestureActionChanged;
+        PinchCombo.SelectionChanged += OnGestureActionChanged;
+        NaturalScrollToggle.Toggled += OnNativePtpToggled;
+        TapClickToggle.Toggled += OnNativePtpToggled;
+        RightClickToggle.Toggled += OnNativePtpToggled;
+        PinchZoomToggle.Toggled += OnNativePtpToggled;
+
         Loaded += OnLoaded;
-        Unloaded += (_, _) => Localizer.LanguageChanged -= OnLanguageChanged;
+        Unloaded += OnUnloaded;
     }
 
     private void OnLanguageChanged(object? sender, string lang) =>
@@ -25,6 +39,8 @@ public sealed partial class TrackpadPage : Page
     {
         _loading = true;
         Localizer.LanguageChanged += OnLanguageChanged;
+        if (App.MainWindowInstance is not null)
+            App.MainWindowInstance.TrackpadTelemetry += OnTelemetry;
         ApplyLocalization();
 
         bool hasPtp = TrackpadManager.HasPrecisionTouchpad();
@@ -34,6 +50,7 @@ public sealed partial class TrackpadPage : Page
 
         var s = App.Services.Settings;
         EnableGesturesToggle.IsOn = s.EnableTrackpadGestures;
+        ThreeFingerDragToggle.IsOn = s.TrackpadThreeFingerDrag;
         SelectByTag(SwipeUpCombo, s.TrackpadSwipeUpAction);
         SelectByTag(SwipeDownCombo, s.TrackpadSwipeDownAction);
         SelectByTag(SwipeHCombo, s.TrackpadSwipeHorizontalAction);
@@ -45,7 +62,23 @@ public sealed partial class TrackpadPage : Page
         RightClickToggle.IsOn = r2;
         PinchZoomToggle.IsOn = zoom;
 
+        LiveGestureStatus.Text = Localizer.T("tp_live_idle");
         _loading = false;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Localizer.LanguageChanged -= OnLanguageChanged;
+        if (App.MainWindowInstance is not null)
+            App.MainWindowInstance.TrackpadTelemetry -= OnTelemetry;
+    }
+
+    private void OnTelemetry(object? sender, (int Fingers, string? Gesture) t)
+    {
+        if (!string.IsNullOrEmpty(t.Gesture))
+            _lastGesture = t.Gesture;
+        string suffix = string.IsNullOrEmpty(_lastGesture) ? "Idle" : _lastGesture;
+        LiveGestureStatus.Text = $"{t.Fingers}f · {suffix}";
     }
 
     private static void SelectByTag(ComboBox cb, string tag)
@@ -67,6 +100,8 @@ public sealed partial class TrackpadPage : Page
         TpSubtitleText.Text = Localizer.T("tp_subtitle");
         TpEnableTitle.Text = Localizer.T("tp_enable");
         TpEnableDesc.Text = Localizer.T("tp_enable_desc");
+        TpDragTitle.Text = Localizer.T("tp_drag_title");
+        TpDragDesc.Text = Localizer.T("tp_drag_desc");
         EnableGesturesToggle.OnContent = Localizer.T("on");
         EnableGesturesToggle.OffContent = Localizer.T("off");
         TpNativeHeader.Text = Localizer.T("tp_native_header");
@@ -84,6 +119,16 @@ public sealed partial class TrackpadPage : Page
         bool ok = App.MainWindowInstance?.RefreshMacFeaturesState() ?? true;
         if (EnableGesturesToggle.IsOn && ok)
             App.Services.RaiseStatus("Trackpad gesture engine enabled.");
+        else if (EnableGesturesToggle.IsOn && !ok)
+            App.Services.RaiseStatus("Could not register Precision Touchpad Raw Input.", AppServices.StatusSeverity.Warning);
+    }
+
+    private void OnThreeFingerDragToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        App.Services.Settings.TrackpadThreeFingerDrag = ThreeFingerDragToggle.IsOn;
+        App.Services.SaveSettingsQuiet();
+        App.MainWindowInstance?.RefreshMacFeaturesState();
     }
 
     private void OnGestureActionChanged(object sender, SelectionChangedEventArgs e)

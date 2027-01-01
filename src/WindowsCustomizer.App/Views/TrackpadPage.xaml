@@ -12,12 +12,27 @@
                 <TextBlock x:Name="TpSubtitleText" Text="macOS-style Precision Touchpad gestures and settings — real HID multitouch recognition for Mission Control, Spaces, Show Desktop, and Launchpad." Style="{StaticResource PageSubtitleStyle}" />
             </StackPanel>
 
-            <!-- Hardware Status Banner -->
+            <!-- Hardware Status + Live Telemetry -->
             <Border Style="{StaticResource SurfaceCardStyle}" Padding="16,12">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon x:Name="TpStatusIcon" Glyph="&#xE73E;" FontSize="15" Foreground="#10B981" />
-                    <TextBlock x:Name="TpStatusText" Text="Checking Precision Touchpad…" FontSize="13" VerticalAlignment="Center" />
-                </StackPanel>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon x:Name="TpStatusIcon" Glyph="&#xE73E;" FontSize="15" Foreground="#10B981" VerticalAlignment="Center" />
+                    <TextBlock x:Name="TpStatusText" Grid.Column="1" Text="Checking Precision Touchpad…" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Border
+                        Grid.Column="2"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="999"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                        <TextBlock x:Name="LiveGestureStatus" Text="0 fingers · Idle" FontSize="11.5" FontWeight="Medium" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Border>
+                </Grid>
             </Border>
 
             <!-- macOS Multi-Finger Gesture Engine -->
@@ -32,7 +47,21 @@
                             <TextBlock x:Name="TpEnableTitle" Text="Enable macOS Gesture Engine" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock x:Name="TpEnableDesc" Text="Reads live Precision Touchpad contacts via Raw Input HID (UsagePage 0x0D / Usage 0x05) for 3- and 4-finger gestures." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <ToggleSwitch x:Name="EnableGesturesToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="On" OffContent="Off" Toggled="OnEnableGesturesToggled" />
+                        <ToggleSwitch x:Name="EnableGesturesToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="On" OffContent="Off" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="TpDragTitle" Text="Three-Finger Drag" FontSize="13.5" FontWeight="Medium" />
+                            <TextBlock x:Name="TpDragDesc" Text="Move windows or select text with three fingers without holding click (like macOS Accessibility)." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="ThreeFingerDragToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="" OffContent="" />
                     </Grid>
 
                     <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -43,7 +72,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TpSwipeUpLabel" Text="3-Finger Swipe Up" FontSize="13.5" VerticalAlignment="Center" />
-                        <ComboBox x:Name="SwipeUpCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                        <ComboBox x:Name="SwipeUpCombo" Grid.Column="1" Width="190">
                             <ComboBoxItem Content="Task View (Mission Control)" Tag="TaskView" />
                             <ComboBoxItem Content="Launchpad" Tag="Launchpad" />
                             <ComboBoxItem Content="Spotlight" Tag="Spotlight" />
@@ -60,7 +89,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TpSwipeDownLabel" Text="3-Finger Swipe Down" FontSize="13.5" VerticalAlignment="Center" />
-                        <ComboBox x:Name="SwipeDownCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                        <ComboBox x:Name="SwipeDownCombo" Grid.Column="1" Width="190">
                             <ComboBoxItem Content="Show Desktop" Tag="ShowDesktop" />
                             <ComboBoxItem Content="Minimize All" Tag="MinimizeAll" />
                             <ComboBoxItem Content="Task View (Mission Control)" Tag="TaskView" />
@@ -76,7 +105,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TpSwipeHLabel" Text="3-Finger Swipe Left / Right" FontSize="13.5" VerticalAlignment="Center" />
-                        <ComboBox x:Name="SwipeHCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                        <ComboBox x:Name="SwipeHCombo" Grid.Column="1" Width="190">
                             <ComboBoxItem Content="Switch Desktops (Spaces)" Tag="SwitchDesktop" />
                             <ComboBoxItem Content="Switch Windows (Alt+Tab)" Tag="AltTab" />
                             <ComboBoxItem Content="Disabled" Tag="None" />
@@ -91,7 +120,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TpPinchLabel" Text="4-Finger Gesture" FontSize="13.5" VerticalAlignment="Center" />
-                        <ComboBox x:Name="PinchCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                        <ComboBox x:Name="PinchCombo" Grid.Column="1" Width="190">
                             <ComboBoxItem Content="Open Launchpad" Tag="Launchpad" />
                             <ComboBoxItem Content="Open Spotlight" Tag="Spotlight" />
                             <ComboBoxItem Content="Show Desktop" Tag="ShowDesktop" />
@@ -115,7 +144,7 @@
                                 <TextBlock x:Name="TpNaturalTitle" Text="Natural Scrolling (macOS Direction)" FontSize="13.5" FontWeight="Medium" />
                                 <TextBlock x:Name="TpNaturalDesc" Text="Scroll content moves in the direction of your fingers." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
-                            <ToggleSwitch x:Name="NaturalScrollToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                            <ToggleSwitch x:Name="NaturalScrollToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
                         </Grid>
 
                         <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -126,7 +155,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="TpTapTitle" Text="Tap to Click" FontSize="13.5" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="TapClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                            <ToggleSwitch x:Name="TapClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
                         </Grid>
 
                         <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -137,7 +166,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="TpRightTitle" Text="Two-Finger Secondary Click" FontSize="13.5" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="RightClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                            <ToggleSwitch x:Name="RightClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
                         </Grid>
 
                         <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
@@ -148,14 +177,14 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="TpZoomTitle" Text="Pinch to Zoom" FontSize="13.5" VerticalAlignment="Center" />
-                            <ToggleSwitch x:Name="PinchZoomToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                            <ToggleSwitch x:Name="PinchZoomToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
                         </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>
 
             <TextBlock
-                Text="Note: On Windows 11, native Touchpad Preferences update immediately or after signing out/in. If your laptop has no Precision Touchpad driver, only compatible gestures are available."
+                Text="Note: Tap to Click, Two-Finger Click, and Pinch to Zoom apply instantly via Windows 11 SystemParametersInfo. Natural Scrolling writes to the PrecisionTouchPad registry key and may require signing out/in on some laptops."
                 FontSize="11.5"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 TextWrapping="Wrap" />

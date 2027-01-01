@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using WindowsCustomizer.Core.Integration;
 using WindowsCustomizer.Core.Localization;
+using WindowsCustomizer.Core.Models;
+using WindowsCustomizer.Core.Performance;
 
 namespace WindowsCustomizer.App.Views;
 
@@ -15,6 +17,7 @@ public sealed partial class SettingsPage : Page
     {
         _services = App.Services;
         InitializeComponent();
+        PerfCombo.SelectionChanged += OnPerfModeChanged;
         Loaded += OnLoaded;
         SizeChanged += OnPageSizeChanged;
     }
@@ -51,6 +54,7 @@ public sealed partial class SettingsPage : Page
         MinimizeToTrayToggle.IsOn = _services.Settings.MinimizeToTray;
         ContextMenuToggle.IsOn = ContextMenuManager.IsRegistered();
         SelectLanguageByTag(_services.Settings.Language);
+        SelectPerfByMode(_services.Settings.PerformanceMode);
         DataPathText.Text = _services.ConfigManager.DataDirectory;
         ApplyLocalization();
         _loading = false;
@@ -93,6 +97,9 @@ public sealed partial class SettingsPage : Page
         OpenDataBtn.Content = Localizer.T("set_open_data");
         RestoreAllBtn.Content = Localizer.T("set_restore_all");
         SecAppText.Text = Localizer.T("set_sec_app");
+        PerfTitle.Text = Localizer.T("perf_title");
+        string detectedHint = PerformanceProfile.IsLowEndHardware ? " (low-end detected)" : "";
+        PerfDesc.Text = Localizer.T("perf_desc") + detectedHint;
         ResetTitle.Text = Localizer.T("set_reset");
         ResetDesc.Text = Localizer.T("set_reset_desc");
         ResetSettingsBtn.Content = Localizer.T("set_reset_btn");
@@ -106,6 +113,30 @@ public sealed partial class SettingsPage : Page
         BackupStatsText.Text = count == 1
             ? Localizer.T("set_backups_one")
             : Localizer.T("set_backups_many", count);
+    }
+
+    private void SelectPerfByMode(PerformanceMode mode)
+    {
+        string tag = mode.ToString();
+        foreach (var item in PerfCombo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                PerfCombo.SelectedItem = item;
+                return;
+            }
+        }
+        PerfCombo.SelectedIndex = 0;
+    }
+
+    private void OnPerfModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        string tag = (PerfCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "Auto";
+        _services.Settings.PerformanceMode = Enum.TryParse<PerformanceMode>(tag, out var m) ? m : PerformanceMode.Auto;
+        _services.SaveSettingsQuiet();
+        App.MainWindowInstance?.RefreshEdgeLightVisuals();
+        _services.RaiseStatus($"Performance mode: {tag}", AppServices.StatusSeverity.Info);
     }
 
     private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
@@ -212,6 +243,7 @@ public sealed partial class SettingsPage : Page
             MinimizeToTrayToggle.IsOn = _services.Settings.MinimizeToTray;
             ContextMenuToggle.IsOn = ContextMenuManager.IsRegistered();
             SelectLanguageByTag(_services.Settings.Language);
+            SelectPerfByMode(_services.Settings.PerformanceMode);
             ApplyLocalization();
             _loading = false;
             App.MainWindowInstance?.SyncServicesFromSettings();

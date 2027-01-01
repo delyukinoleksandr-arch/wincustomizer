@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.CursorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="TitleText" Text="Cursor" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="SubtitleText" Text="Switch between the original Windows cursor and a crisp locally-generated macOS black cursor with white outline." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock x:Name="EnableTitle" Text="macOS Cursor Theme" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock x:Name="EnableDesc" Text="Zero downloads, no admin rights needed. Automatically backs up your current cursor scheme and restores cleanly anytime." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="MacCursorToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" />
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="INCLUDED CURSORS" Style="{StaticResource SectionEyebrowStyle}" />
+                    <TextBlock Text="Arrow · Hand Pointer · I-Beam (Text) · Crosshair · Help · Working in Background · Busy Ring · Resize (↕ ↔ ⤢ ⤡ ✥) · Unavailable" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    <Button x:Name="RestoreBtn" Content="Restore Original Windows Cursor" CornerRadius="8" Padding="14,7" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

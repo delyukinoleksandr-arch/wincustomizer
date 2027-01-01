@@ -38,7 +38,7 @@
                     VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TitleVersionText"
-                        Text="v1.2.0"
+                        Text="v1.2.1"
                         FontSize="10"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Border>
@@ -136,12 +136,39 @@
                     </StackPanel>
                 </NavigationViewItem>
 
-                <NavigationViewItem Tag="macos">
+                <NavigationViewItem Tag="edgelight">
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                         <Border Width="22" Height="22" CornerRadius="6" Background="#F59E0B">
                             <FontIcon Glyph="&#xE706;" FontSize="11.5" Foreground="White" />
                         </Border>
-                        <TextBlock x:Name="NavMacExtrasText" Text="macOS Extras" FontSize="13.5" VerticalAlignment="Center" />
+                        <TextBlock x:Name="NavEdgeLightText" Text="Edge Light" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="privacy">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#10B981">
+                            <FontIcon Glyph="&#xE72E;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavPrivacyText" Text="Privacy" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="quicklook">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#6366F1">
+                            <FontIcon Glyph="&#xE890;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavQuickLookText" Text="Quick Look" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="cursor">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#111827">
+                            <FontIcon Glyph="&#xE8B0;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavCursorText" Text="Cursor" FontSize="13.5" VerticalAlignment="Center" />
                     </StackPanel>
                 </NavigationViewItem>
             </NavigationView.MenuItems>

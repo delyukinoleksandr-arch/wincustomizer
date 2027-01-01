@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v1.2.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v1.2.1" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v1.2.0 — Full macOS Suite: Trackpad, Edge Light, Privacy Dots, Quick Look, macOS Cursor &amp; Launchpad v2&#x0a;• REMOVED: Taskbar Widgets completely removed as requested for a cleaner, faster app&#x0a;• NEW: Trackpad — real Windows Precision Touchpad HID gesture engine (3/4-finger swipes for Task View, Spaces, Show Desktop, Launchpad, Spotlight) + native Natural Scrolling, Tap-to-Click, Two-Finger Click &amp; Pinch Zoom&#x0a;• NEW: Edge Light (macOS Tahoe 26.2) — fullscreen virtual ring light with Brightness, Width, Kelvin Color Temperature (2700K–6500K), smooth fade, live Cursor Recession, and optional auto-enable on webcam call&#x0a;• NEW: Privacy Indicators — real-time orange (mic) &amp; green (camera) dots in top-right corner with clickable popover listing active apps (via CapabilityAccessManager)&#x0a;• NEW: Quick Look — select any file or folder in Explorer/Desktop and press Spacebar for instant preview (images, folder contents, text/code, metadata)&#x0a;• NEW: macOS Cursor — crisp locally-generated vector black arrow with white outline, auto backup &amp; instant restore&#x0a;• UPGRADED: Launchpad v2 — Win32 + Microsoft Store apps (shell:AppsFolder), filters installers/uninstallers/system junk, persistent local DB + disk icon cache for instant reopen, background refresh, sorting &amp; hide apps&#x0a;• OPTIMIZED: Auto-detected Performance Mode adapts blur &amp; animation cost for smooth performance on low-end PCs"
+                        Text="v1.2.1 — Trackpad HID Fix, Separate Sidebar Tabs &amp; Liquid Glass Launchpad Folders&#x0a;• FIXED: Trackpad now properly detects Precision Touchpad hardware (32-byte x64 RID_DEVICE_INFO), decodes hybrid multi-packet HID touch frames, applies Tap/Two-Finger/Zoom live via Windows 11 SPI_SETTOUCHPADPARAMETERS, adds Three-Finger Drag, and shows live finger/gesture telemetry&#x0a;• FIXED: Eliminated the &quot;Failed to assign to property&quot; XAML crash when opening macOS features by attaching all Slider/Toggle handlers after InitializeComponent()&#x0a;• IMPROVED: Removed combined &quot;macOS Extras&quot; tab — Edge Light, Privacy, Quick Look, and Cursor are now clean separate sidebar pages (Performance Mode moved into Settings)&#x0a;• POLISHED: Launchpad open folders upgraded to multi-layer Apple Liquid Glass with smooth zoom-out close animation, anti-flicker icon batch throttling, visible Ungroup button, right-click Ungroup, and drag-out-of-folder removal&#x0a;&#x0a;v1.2.0 — Full macOS Suite: Trackpad, Edge Light, Privacy Dots, Quick Look, macOS Cursor &amp; Launchpad v2"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
     private readonly LaunchpadHotkeyService _launchpadHotkey = new();
     private readonly TrackpadGestureService _trackpadGestures = new();
+    public event EventHandler<(int Fingers, string? Gesture)>? TrackpadTelemetry;
     private NativeGlassSpotlight? _spotlightWindow;
     private NativeLaunchpadWindow? _launchpadWindow;
     private NativeEdgeLightOverlay? _edgeLight;
@@ -74,6 +75,7 @@ public sealed partial class MainWindow : Window
         }
 
         _trackpadGestures.GestureDetected += (_, g) => DispatcherQueue.TryEnqueue(() => HandleTrackpadGesture(g));
+        _trackpadGestures.LiveTelemetry += (_, t) => DispatcherQueue.TryEnqueue(() => TrackpadTelemetry?.Invoke(this, t));
 
         _launchpadHotkey.HotkeyPressed += (_, _) => DispatcherQueue.TryEnqueue(ToggleLaunchpad);
         if (_services.Settings.EnableLaunchpad)
@@ -139,6 +141,7 @@ public sealed partial class MainWindow : Window
         var s = _services.Settings;
 
         // 1. Trackpad HID Gesture Engine
+        _trackpadGestures.ThreeFingerDragEnabled = s.TrackpadThreeFingerDrag;
         bool tpOk = true;
         if (s.EnableTrackpadGestures) tpOk = _trackpadGestures.Start();
         else _trackpadGestures.Stop();
@@ -296,7 +299,10 @@ public sealed partial class MainWindow : Window
         NavSpotlightText.Text = Localizer.T("nav_spotlight");
         NavLaunchpadText.Text = Localizer.T("nav_launchpad");
         NavTrackpadText.Text = Localizer.T("nav_trackpad");
-        NavMacExtrasText.Text = Localizer.T("nav_macos");
+        NavEdgeLightText.Text = Localizer.T("nav_edgelight");
+        NavPrivacyText.Text = Localizer.T("nav_privacy");
+        NavQuickLookText.Text = Localizer.T("nav_quicklook");
+        NavCursorText.Text = Localizer.T("nav_cursor");
         NavUpdatesText.Text = Localizer.T("nav_updates");
         NavSettingsText.Text = Localizer.T("nav_settings");
     }
@@ -316,7 +322,10 @@ public sealed partial class MainWindow : Window
             "spotlight" => typeof(SpotlightPage),
             "launchpad" => typeof(LaunchpadPage),
             "trackpad" => typeof(TrackpadPage),
-            "macos" => typeof(MacFeaturesPage),
+            "edgelight" => typeof(EdgeLightPage),
+            "privacy" => typeof(PrivacyPage),
+            "quicklook" => typeof(QuickLookPage),
+            "cursor" => typeof(CursorPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)

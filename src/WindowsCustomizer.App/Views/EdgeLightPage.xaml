@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.EdgeLightPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="TitleText" Text="Edge Light" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="SubtitleText" Text="macOS Tahoe 26.2 virtual ring light around your screen edges for video calls — with smooth fade, color temperature, and live cursor recession." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="EnableTitle" Text="Enable Edge Light" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="EnableDesc" Text="Turns on the soft glowing border around your display immediately." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EdgeLightToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="AutoTitle" Text="Auto-Enable on Video Call" FontSize="13.5" FontWeight="Medium" />
+                            <TextBlock x:Name="AutoDesc" Text="Turns Edge Light on automatically when any app activates your webcam." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EdgeAutoToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="RecessTitle" Text="Cursor Recession" FontSize="13.5" FontWeight="Medium" />
+                            <TextBlock x:Name="RecessDesc" Text="Smoothly fades light back around your mouse pointer near screen edges." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EdgeRecessToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="20,16">
+                <StackPanel Spacing="12">
+                    <Grid>
+                        <TextBlock x:Name="BrightLabel" Text="Brightness" FontSize="13" FontWeight="Medium" />
+                        <TextBlock x:Name="EdgeBrightVal" Text="72%" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider x:Name="EdgeBrightSlider" Minimum="15" Maximum="100" />
+
+                    <Grid>
+                        <TextBlock x:Name="WidthLabel" Text="Light Width" FontSize="13" FontWeight="Medium" />
+                        <TextBlock x:Name="EdgeWidthVal" Text="68 px" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    <Slider x:Name="EdgeWidthSlider" Minimum="28" Maximum="150" />
+
+                    <Grid>
+                        <TextBlock x:Name="TempLabel" Text="Color Temperature (Warm ↔ Cool)" FontSize="13" FontWeight="Medium" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Ellipse x:Name="EdgeTempSwatch" Width="13" Height="13" Fill="#FFE6C2" />
+                            <TextBlock x:Name="EdgeTempVal" Text="4600 K" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <Slider x:Name="EdgeTempSlider" Minimum="2700" Maximum="6500" StepFrequency="50" />
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>
