@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v1.2.1" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v1.3.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v1.2.1 — Trackpad HID Fix, Separate Sidebar Tabs &amp; Liquid Glass Launchpad Folders&#x0a;• FIXED: Trackpad now properly detects Precision Touchpad hardware (32-byte x64 RID_DEVICE_INFO), decodes hybrid multi-packet HID touch frames, applies Tap/Two-Finger/Zoom live via Windows 11 SPI_SETTOUCHPADPARAMETERS, adds Three-Finger Drag, and shows live finger/gesture telemetry&#x0a;• FIXED: Eliminated the &quot;Failed to assign to property&quot; XAML crash when opening macOS features by attaching all Slider/Toggle handlers after InitializeComponent()&#x0a;• IMPROVED: Removed combined &quot;macOS Extras&quot; tab — Edge Light, Privacy, Quick Look, and Cursor are now clean separate sidebar pages (Performance Mode moved into Settings)&#x0a;• POLISHED: Launchpad open folders upgraded to multi-layer Apple Liquid Glass with smooth zoom-out close animation, anti-flicker icon batch throttling, visible Ungroup button, right-click Ungroup, and drag-out-of-folder removal&#x0a;&#x0a;v1.2.0 — Full macOS Suite: Trackpad, Edge Light, Privacy Dots, Quick Look, macOS Cursor &amp; Launchpad v2"
+                        Text="v1.3.0 — Apple-Quality Polish: Privacy Control Center, Quick Look Fix, Multi-DPI macOS Cursor &amp; Launchpad Folders&#x0a;• NEW: Top-right Privacy Indicator now expands into a sleek macOS Control Center popover with live Edge Light controls — toggle On/Off, Auto on Camera, Brightness, Width, and Color Temperature (2700K–6500K) right from the corner without opening the app!&#x0a;• FIXED: Privacy Activity Monitor now scans both HKCU and HKLM ConsentStore hives and detects active Windows 11 sessions reliably&#x0a;• FIXED: Quick Look (Spacebar) now runs Explorer &amp; Desktop COM queries safely outside WH_KEYBOARD_LL (fixes silent Windows 11 hook rejection), adds Desktop SWC_DESKTOP support, and closes when clicking outside&#x0a;• FIXED: macOS Cursor rebuilt with authentic slender Apple proportions (~18px arrow inside 32×32) as multi-resolution 32/48/64 DPI-aware .cur files with 2×2 supersampling — razor-sharp, never oversized!&#x0a;• FIXED: Launchpad open folders use unified geometry + center-pivoted zoom transform + cached background snapshot for locked 60fps animations with zero shifting or overlap&#x0a;• REMOVED: Trackpad feature removed as requested for a cleaner, more reliable app&#x0a;&#x0a;v1.2.1 — Separate Sidebar Tabs &amp; XAML Slider Fix"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

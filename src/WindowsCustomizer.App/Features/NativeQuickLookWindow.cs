@@ -29,6 +29,7 @@ public sealed class NativeQuickLookWindow : IDisposable
     private const int VK_SPACE = 0x20;
     private const int VK_ESCAPE = 0x1B;
     private const int VK_RETURN = 0x0D;
+    private static readonly IntPtr SYNTHETIC_SPACE_TAG = new(0x5743514C); // "WCQL"
 
     private static readonly LowLevelKeyboardProc StaticHookProc = KeyboardHookCallback;
     private static readonly WndProcDelegate StaticWndProc = StaticWindowProc;
@@ -142,6 +143,11 @@ public sealed class NativeQuickLookWindow : IDisposable
                 int vk = Marshal.ReadInt32(lParam);
                 if (vk == VK_SPACE)
                 {
+                    // Ignore Space keys re-injected by Quick Look itself!
+                    IntPtr extra = Marshal.ReadIntPtr(lParam, 16);
+                    if (extra == SYNTHETIC_SPACE_TAG)
+                        return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
+
                     if (_instance._visible && !_instance._closing)
                     {
                         App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => _instance.HidePreview());
@@ -154,14 +160,21 @@ public sealed class NativeQuickLookWindow : IDisposable
                     bool shift = (GetKeyState(0x10) & 0x8000) != 0;
                     bool win = (GetKeyState(0x5B) & 0x8000) != 0 || (GetKeyState(0x5C) & 0x8000) != 0;
 
-                    if (!alt && !ctrl && !shift && !win && IsExplorerOrDesktopActiveAndNotEditing())
+                    IntPtr fg = GetForegroundWindow();
+                    if (!alt && !ctrl && !shift && !win && IsExplorerOrDesktopActiveAndNotEditing(fg, out bool isDesktop))
                     {
-                        string? sel = GetSelectedExplorerPath();
-                        if (!string.IsNullOrWhiteSpace(sel))
+                        // CRITICAL FIX: NEVER make out-of-process Shell COM calls inside WH_KEYBOARD_LL!
+                        // Windows 11 rejects them with RPC_E_CANTCALLOUT_ININPUTSYNCCALL.
+                        // Query selection safely on the UI STA thread and replay Space if nothing is selected.
+                        App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
                         {
-                            App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => _instance.ShowPreview(sel));
-                            return (IntPtr)1;
-                        }
+                            string? sel = GetSelectedExplorerPath(fg, isDesktop);
+                            if (!string.IsNullOrWhiteSpace(sel))
+                                _instance.ShowPreview(sel);
+                            else
+                                ReplaySpaceKey();
+                        });
+                        return (IntPtr)1;
                     }
                 }
             }
@@ -170,17 +183,19 @@ public sealed class NativeQuickLookWindow : IDisposable
         return CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
     }
 
-    private static bool IsExplorerOrDesktopActiveAndNotEditing()
+    private static bool IsExplorerOrDesktopActiveAndNotEditing(IntPtr fg, out bool isDesktop)
     {
-        IntPtr fg = GetForegroundWindow();
+        isDesktop = false;
         if (fg == IntPtr.Zero) return false;
         var sb = new StringBuilder(128);
         GetClassName(fg, sb, 128);
         string cls = sb.ToString();
-        if (cls is not ("CabinetWClass" or "ExploreWClass" or "Progman" or "WorkerW"))
+        if (cls is "Progman" or "WorkerW")
+            isDesktop = true;
+        else if (cls is not ("CabinetWClass" or "ExploreWClass"))
             return false;
 
-        // Check focused control isn't a text rename/search box
+        // Check focused control isn't a text rename/search/address box
         var gui = new GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<GUITHREADINFO>() };
         uint tid = GetWindowThreadProcessId(fg, out _);
         if (GetGUIThreadInfo(tid, ref gui) && gui.hwndFocus != IntPtr.Zero)
@@ -190,23 +205,50 @@ public sealed class NativeQuickLookWindow : IDisposable
             string fcls = fsb.ToString();
             if (fcls.Contains("Edit", StringComparison.OrdinalIgnoreCase) ||
                 fcls.Contains("TextBox", StringComparison.OrdinalIgnoreCase) ||
-                fcls.Contains("Search", StringComparison.OrdinalIgnoreCase))
+                fcls.Contains("RichEdit", StringComparison.OrdinalIgnoreCase) ||
+                fcls.Contains("Search", StringComparison.OrdinalIgnoreCase) ||
+                fcls.Contains("ComboBox", StringComparison.OrdinalIgnoreCase))
                 return false;
         }
         return true;
     }
 
-    private static string? GetSelectedExplorerPath()
+    private static string? GetSelectedExplorerPath(IntPtr fg, bool isDesktop)
     {
         try
         {
-            IntPtr fg = GetForegroundWindow();
             var shellType = Type.GetTypeFromProgID("Shell.Application");
             if (shellType is null) return null;
             dynamic? shell = Activator.CreateInstance(shellType);
             if (shell is null) return null;
+            dynamic? windows = shell.Windows();
+            if (windows is null) return null;
 
-            foreach (dynamic win in shell.Windows())
+            if (isDesktop)
+            {
+                // Desktop isn't enumerated in windows foreach — query SWC_DESKTOP (8) directly!
+                try
+                {
+                    object loc = 0; // CSIDL_DESKTOP
+                    object empty = Type.Missing;
+                    int deskHwnd = 0;
+                    dynamic? deskWin = windows.FindWindowSW(ref loc, ref empty, 8 /* SWC_DESKTOP */, ref deskHwnd, 1 /* SWFO_NEEDDISPATCH */);
+                    dynamic? dDoc = deskWin?.Document;
+                    dynamic? dItems = dDoc?.SelectedItems();
+                    if (dItems is not null && dItems.Count > 0)
+                    {
+#pragma warning disable CS8602
+                        string? p = dItems.Item(0)?.Path;
+#pragma warning restore CS8602
+                        if (!string.IsNullOrWhiteSpace(p) && (File.Exists(p) || Directory.Exists(p)))
+                            return p;
+                    }
+                }
+                catch { }
+                return null;
+            }
+
+            foreach (dynamic win in windows)
             {
                 try
                 {
@@ -228,6 +270,18 @@ public sealed class NativeQuickLookWindow : IDisposable
         }
         catch { }
         return null;
+    }
+
+    private static void ReplaySpaceKey()
+    {
+        try
+        {
+            var inputs = new INPUT[2];
+            inputs[0] = new INPUT { type = 1, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_SPACE, dwExtraInfo = SYNTHETIC_SPACE_TAG } } };
+            inputs[1] = new INPUT { type = 1, u = new INPUTUNION { ki = new KEYBDINPUT { wVk = VK_SPACE, dwFlags = 2 /* KEYUP */, dwExtraInfo = SYNTHETIC_SPACE_TAG } } };
+            SendInput(2, inputs, Marshal.SizeOf<INPUT>());
+        }
+        catch { }
     }
 
     public async void ShowPreview(string path)
@@ -490,6 +544,10 @@ public sealed class NativeQuickLookWindow : IDisposable
             {
                 switch (msg)
                 {
+                    case 0x0006: // WM_ACTIVATE — close cleanly when clicking outside
+                        if ((wParam.ToInt64() & 0xFFFF) == 0 && _instance._visible && !_instance._closing)
+                            _instance.HidePreview();
+                        return IntPtr.Zero;
                     case 0x0113: // WM_TIMER
                         if (wParam.ToInt32() == TIMER_ANIM) _instance.OnAnimTick();
                         return IntPtr.Zero;
@@ -625,6 +683,12 @@ public sealed class NativeQuickLookWindow : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct BITMAPINFOHEADER { public uint biSize; public int biWidth, biHeight; public ushort biPlanes, biBitCount; public uint biCompression, biSizeImage; public int biXPelsPerMeter, biYPelsPerMeter; public uint biClrUsed, biClrImportant; }
     [StructLayout(LayoutKind.Sequential)] private struct GdiplusStartupInput { public uint GdiplusVersion; public IntPtr DebugEventCallback; public int SuppressBackgroundThread, SuppressExternalCodecs; }
     [StructLayout(LayoutKind.Sequential)] private struct GUITHREADINFO { public uint cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
+    [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public INPUTUNION u; }
+    [StructLayout(LayoutKind.Explicit)] private struct INPUTUNION { [FieldOffset(0)] public KEYBDINPUT ki; [FieldOffset(0)] public MOUSEINPUT mi; }
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+
+    [DllImport("user32.dll")] private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);

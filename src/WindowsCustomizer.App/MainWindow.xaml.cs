@@ -15,7 +15,6 @@ using WindowsCustomizer.Core.Launchpad;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Spotlight;
-using WindowsCustomizer.Core.Trackpad;
 using WinRT.Interop;
 
 namespace WindowsCustomizer.App;
@@ -27,8 +26,6 @@ public sealed partial class MainWindow : Window
     private readonly IntPtr _hwnd;
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
     private readonly LaunchpadHotkeyService _launchpadHotkey = new();
-    private readonly TrackpadGestureService _trackpadGestures = new();
-    public event EventHandler<(int Fingers, string? Gesture)>? TrackpadTelemetry;
     private NativeGlassSpotlight? _spotlightWindow;
     private NativeLaunchpadWindow? _launchpadWindow;
     private NativeEdgeLightOverlay? _edgeLight;
@@ -73,9 +70,6 @@ public sealed partial class MainWindow : Window
         {
             ConfigureSpotlight(true, _services.Settings.SpotlightHotkey);
         }
-
-        _trackpadGestures.GestureDetected += (_, g) => DispatcherQueue.TryEnqueue(() => HandleTrackpadGesture(g));
-        _trackpadGestures.LiveTelemetry += (_, t) => DispatcherQueue.TryEnqueue(() => TrackpadTelemetry?.Invoke(this, t));
 
         _launchpadHotkey.HotkeyPressed += (_, _) => DispatcherQueue.TryEnqueue(ToggleLaunchpad);
         if (_services.Settings.EnableLaunchpad)
@@ -127,7 +121,6 @@ public sealed partial class MainWindow : Window
         _launchpadHotkey.Dispose();
         _launchpadWindow?.Dispose();
         _launchpadWindow = null;
-        _trackpadGestures.Dispose();
         _edgeLight?.Dispose();
         _edgeLight = null;
         _privacyIndicator?.Dispose();
@@ -140,13 +133,7 @@ public sealed partial class MainWindow : Window
     {
         var s = _services.Settings;
 
-        // 1. Trackpad HID Gesture Engine
-        _trackpadGestures.ThreeFingerDragEnabled = s.TrackpadThreeFingerDrag;
-        bool tpOk = true;
-        if (s.EnableTrackpadGestures) tpOk = _trackpadGestures.Start();
-        else _trackpadGestures.Stop();
-
-        // 2. Quick Look (Spacebar preview)
+        // 1. Quick Look (Spacebar preview)
         if (s.EnableQuickLook)
         {
             _quickLook ??= new NativeQuickLookWindow();
@@ -157,14 +144,14 @@ public sealed partial class MainWindow : Window
             _quickLook.SetEnabled(false);
         }
 
-        // 3. Privacy Indicators & Edge Light Auto-Camera polling (0% CPU when both off!)
+        // 2. Privacy Indicators & Edge Light Auto-Camera polling (0% CPU when both off!)
         bool needMonitor = s.EnablePrivacyIndicators || s.EdgeLightAutoOnCamera;
         if (needMonitor)
         {
-            if (s.EnablePrivacyIndicators) _privacyIndicator ??= new NativePrivacyIndicator();
+            if (s.EnablePrivacyIndicators) _privacyIndicator ??= new NativePrivacyIndicator(_services);
             if (_privacyTimer is null)
             {
-                _privacyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+                _privacyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
                 _privacyTimer.Tick += (_, _) => PollPrivacyAndEdgeLight();
                 _privacyTimer.Start();
             }
@@ -177,7 +164,7 @@ public sealed partial class MainWindow : Window
             _privacyIndicator?.UpdateStatus(WindowsCustomizer.Core.Privacy.PrivacyStatus.Empty, false);
         }
 
-        // 4. Manual Edge Light
+        // 3. Manual Edge Light
         if (s.EnableEdgeLight)
         {
             _edgeLight ??= new NativeEdgeLightOverlay(_services);
@@ -188,7 +175,13 @@ public sealed partial class MainWindow : Window
             _edgeLight.UpdateState(false);
         }
 
-        return tpOk;
+        return true;
+    }
+
+    public void OpenPrivacyControlPopover()
+    {
+        _privacyIndicator ??= new NativePrivacyIndicator(_services);
+        _privacyIndicator.ShowControlPopover();
     }
 
     public void RefreshEdgeLightVisuals()
@@ -203,10 +196,10 @@ public sealed partial class MainWindow : Window
             var s = _services.Settings;
             var status = _services.PrivacyMonitor.Sample();
 
-            if (s.EnablePrivacyIndicators)
+            if (s.EnablePrivacyIndicators || s.EdgeLightAutoOnCamera)
             {
-                _privacyIndicator ??= new NativePrivacyIndicator();
-                _privacyIndicator.UpdateStatus(status, true);
+                _privacyIndicator ??= new NativePrivacyIndicator(_services);
+                _privacyIndicator.UpdateStatus(status, s.EnablePrivacyIndicators || (s.EdgeLightAutoOnCamera && status.CameraActive));
             }
             else
             {
@@ -225,29 +218,6 @@ public sealed partial class MainWindow : Window
             }
         }
         catch { }
-    }
-
-    private void HandleTrackpadGesture(string gesture)
-    {
-        var s = _services.Settings;
-        string action = gesture switch
-        {
-            "SwipeUp" => s.TrackpadSwipeUpAction,
-            "SwipeDown" => s.TrackpadSwipeDownAction,
-            "SwipeLeft" or "SwipeRight" => s.TrackpadSwipeHorizontalAction,
-            "PinchLaunchpad" => s.TrackpadPinchAction,
-            _ => "None"
-        };
-
-        if (action == "None") return;
-        if (action == "Launchpad") { ToggleLaunchpad(); return; }
-        if (action == "Spotlight") { ToggleSpotlight(); return; }
-        if (action == "SwitchDesktop")
-        {
-            TrackpadManager.ExecuteGestureAction(gesture == "SwipeLeft" ? "SwitchDesktopRight" : "SwitchDesktopLeft");
-            return;
-        }
-        TrackpadManager.ExecuteGestureAction(action);
     }
 
     public bool ConfigureLaunchpad(bool enabled, string hotkey)
@@ -298,7 +268,6 @@ public sealed partial class MainWindow : Window
         NavFontsText.Text = Localizer.T("nav_fonts");
         NavSpotlightText.Text = Localizer.T("nav_spotlight");
         NavLaunchpadText.Text = Localizer.T("nav_launchpad");
-        NavTrackpadText.Text = Localizer.T("nav_trackpad");
         NavEdgeLightText.Text = Localizer.T("nav_edgelight");
         NavPrivacyText.Text = Localizer.T("nav_privacy");
         NavQuickLookText.Text = Localizer.T("nav_quicklook");
@@ -321,7 +290,6 @@ public sealed partial class MainWindow : Window
             "fonts" => typeof(FontsPage),
             "spotlight" => typeof(SpotlightPage),
             "launchpad" => typeof(LaunchpadPage),
-            "trackpad" => typeof(TrackpadPage),
             "edgelight" => typeof(EdgeLightPage),
             "privacy" => typeof(PrivacyPage),
             "quicklook" => typeof(QuickLookPage),

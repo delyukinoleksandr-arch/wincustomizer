@@ -12,6 +12,7 @@ public sealed partial class PrivacyPage : Page
     {
         InitializeComponent();
         PrivacyToggle.Toggled += OnPrivacyToggled;
+        PreviewPopoverBtn.Click += (_, _) => App.MainWindowInstance?.OpenPrivacyControlPopover();
         RefreshBtn.Click += (_, _) => UpdateStatus();
         Loaded += OnLoaded;
         Unloaded += (_, _) => Localizer.LanguageChanged -= OnLanguageChanged;
@@ -37,6 +38,7 @@ public sealed partial class PrivacyPage : Page
         EnableTitle.Text = Localizer.T("priv_title");
         LegendMic.Text = Localizer.T("priv_mic");
         LegendCam.Text = Localizer.T("priv_cam");
+        PreviewPopoverBtn.Content = Localizer.T("priv_open_popover");
         PrivacyToggle.OnContent = Localizer.T("on");
         PrivacyToggle.OffContent = Localizer.T("off");
     }

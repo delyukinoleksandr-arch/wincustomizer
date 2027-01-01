@@ -71,15 +71,6 @@ public sealed class AppSettings
     // macOS Cursor theme
     public bool EnableMacCursor { get; set; } = false;
 
-    // macOS Precision Touchpad Gestures & Settings
-    public bool EnableTrackpadGestures { get; set; } = false;
-    public bool TrackpadNaturalScroll { get; set; } = true;
-    public bool TrackpadThreeFingerDrag { get; set; } = false;
-    public string TrackpadSwipeUpAction { get; set; } = "TaskView";
-    public string TrackpadSwipeDownAction { get; set; } = "ShowDesktop";
-    public string TrackpadSwipeHorizontalAction { get; set; } = "SwitchDesktop";
-    public string TrackpadPinchAction { get; set; } = "Launchpad";
-
     // macOS Quick Look (Spacebar preview in Explorer & Desktop)
     public bool EnableQuickLook { get; set; } = false;
 

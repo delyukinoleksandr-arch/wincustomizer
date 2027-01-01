@@ -38,7 +38,7 @@
                     VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TitleVersionText"
-                        Text="v1.2.1"
+                        Text="v1.3.0"
                         FontSize="10"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Border>
@@ -124,15 +124,6 @@
                             <FontIcon Glyph="&#xF0E2;" FontSize="11.5" Foreground="White" />
                         </Border>
                         <TextBlock x:Name="NavLaunchpadText" Text="Launchpad" FontSize="13.5" VerticalAlignment="Center" />
-                    </StackPanel>
-                </NavigationViewItem>
-
-                <NavigationViewItem Tag="trackpad">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Border Width="22" Height="22" CornerRadius="6" Background="#14B8A6">
-                            <FontIcon Glyph="&#xE962;" FontSize="11.5" Foreground="White" />
-                        </Border>
-                        <TextBlock x:Name="NavTrackpadText" Text="Trackpad" FontSize="13.5" VerticalAlignment="Center" />
                     </StackPanel>
                 </NavigationViewItem>
 

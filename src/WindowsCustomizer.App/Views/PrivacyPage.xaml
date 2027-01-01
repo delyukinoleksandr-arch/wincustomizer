@@ -45,7 +45,10 @@
                 <StackPanel Spacing="8">
                     <Grid>
                         <TextBlock Text="LIVE ACTIVITY" Style="{StaticResource SectionEyebrowStyle}" VerticalAlignment="Center" />
-                        <Button x:Name="RefreshBtn" Content="Refresh" HorizontalAlignment="Right" CornerRadius="7" Padding="12,4" FontSize="12" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                            <Button x:Name="PreviewPopoverBtn" Content="Open Top-Right Controls" CornerRadius="7" Padding="12,4" FontSize="12" />
+                            <Button x:Name="RefreshBtn" Content="Refresh" CornerRadius="7" Padding="12,4" FontSize="12" />
+                        </StackPanel>
                     </Grid>
                     <TextBlock x:Name="LiveStatusText" Text="Idle — no apps are currently using your mic or camera." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                 </StackPanel>

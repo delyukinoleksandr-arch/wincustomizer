@@ -5,9 +5,9 @@ using Microsoft.Win32;
 namespace WindowsCustomizer.Core.Cursor;
 
 /// <summary>
-/// Generates crisp vector-antialiased macOS-style black/white-bordered .cur cursor assets
-/// locally (zero external downloads, zero admin required), backs up original registry values,
-/// applies instantly via SystemParametersInfo(SPI_SETCURSORS), and restores cleanly.
+/// Generates authentic, normal-sized macOS cursors locally as multi-resolution .cur files
+/// (32×32, 48×48, and 64×64 frames for razor-sharp output at 100%–200% Windows DPI!).
+/// Zero downloads, zero admin rights, full backup &amp; instant restore.
 /// </summary>
 public sealed class MacCursorManager
 {
@@ -25,6 +25,9 @@ public sealed class MacCursorManager
         "No", "SizeNS", "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "Hand"
     ];
 
+    // Multi-resolution frames so Windows 11 stays sharp and EXACT macOS size at 100/125/150/200% DPI!
+    private static readonly int[] FrameSizes = [32, 48, 64];
+
     public MacCursorManager(string dataDirectory)
     {
         _cursorDir = Path.Combine(dataDirectory, "MacCursors");
@@ -40,7 +43,7 @@ public sealed class MacCursorManager
             Directory.CreateDirectory(_cursorDir);
             SaveBackupIfNeeded();
 
-            var files = GenerateAllCursors(Math.Clamp(baseSize, 32, 48));
+            var files = GenerateAllCursors();
 
             using var key = Registry.CurrentUser.CreateSubKey(CursorsRegPath);
             if (key is null) return (false, "Could not open user Cursors registry key.");
@@ -51,9 +54,11 @@ public sealed class MacCursorManager
             }
             key.SetValue("", "macOS Black (Windows Customizer)", RegistryValueKind.String);
             key.SetValue("Scheme Source", 1, RegistryValueKind.DWord);
+            // Always keep normal base size so Windows never balloons the cursor!
+            key.SetValue("CursorBaseSize", 32, RegistryValueKind.DWord);
 
             SystemParametersInfo(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-            return (true, "Applied macOS-style cursor theme.");
+            return (true, "Applied sleek macOS cursor theme (32/48/64 DPI-aware).");
         }
         catch (Exception ex)
         {
@@ -86,6 +91,7 @@ public sealed class MacCursorManager
                 foreach (string name in CursorKeys) key.SetValue(name, "", RegistryValueKind.String);
                 key.SetValue("", "Windows Default", RegistryValueKind.String);
             }
+            key.SetValue("CursorBaseSize", 32, RegistryValueKind.DWord);
 
             SystemParametersInfo(SPI_SETCURSORS, 0, IntPtr.Zero, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
             return (true, "Restored original Windows cursor.");
@@ -111,284 +117,292 @@ public sealed class MacCursorManager
         File.WriteAllText(_backupPath, JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    private Dictionary<string, string> GenerateAllCursors(int size)
+    private Dictionary<string, string> GenerateAllCursors()
     {
         var result = new Dictionary<string, string>();
-        void Save(string name, byte[] bgra, int hx, int hy)
+
+        void SaveMulti(string name, Func<int, (byte[] Bgra, int HotX, int HotY)> render)
         {
+            var frames = new List<(int Size, byte[] Bgra, int HotX, int HotY)>(FrameSizes.Length);
+            foreach (int sz in FrameSizes)
+            {
+                var (bgra, hx, hy) = render(sz);
+                frames.Add((sz, bgra, hx, hy));
+            }
             string path = Path.Combine(_cursorDir, $"{name}.cur");
-            File.WriteAllBytes(path, EncodeCur(bgra, size, size, hx, hy));
+            File.WriteAllBytes(path, EncodeMultiCur(frames));
             result[name] = path;
         }
 
-        // Authentic macOS sleek black arrow with crisp 1.5px white outline & soft shadow
-        Save("Arrow", RenderPolygonCursor(size, ArrowPoints(), out int ahx, out int ahy, 0f, 0f), ahx, ahy);
-        Save("Help", RenderPolygonCursor(size, ArrowPoints(), out _, out _, 0f, 0f, badge: "?"), (int)(size * 0.19f), (int)(size * 0.08f));
-        Save("AppStarting", RenderPolygonCursor(size, ArrowPoints(), out _, out _, 0f, 0f, spinnerDot: true), (int)(size * 0.19f), (int)(size * 0.08f));
-        Save("Wait", RenderRingCursor(size, 0xFF0A84FFu), size / 2, size / 2);
-        Save("Crosshair", RenderCrosshair(size), size / 2, size / 2);
-        Save("IBeam", RenderIBeam(size), size / 2, size / 2);
-        Save("No", RenderNoCursor(size), size / 2, size / 2);
-        Save("SizeNS", RenderDoubleArrow(size, 90f), size / 2, size / 2);
-        Save("SizeWE", RenderDoubleArrow(size, 0f), size / 2, size / 2);
-        Save("SizeNWSE", RenderDoubleArrow(size, 45f), size / 2, size / 2);
-        Save("SizeNESW", RenderDoubleArrow(size, 135f), size / 2, size / 2);
-        Save("SizeAll", RenderFourWayArrow(size), size / 2, size / 2);
-        Save("Hand", RenderHandCursor(size), (int)(size * 0.36f), (int)(size * 0.10f));
+        SaveMulti("Arrow", sz => (RenderMacArrow(sz, false, false), (int)MathF.Round(sz * 0.14f), (int)MathF.Round(sz * 0.08f)));
+        SaveMulti("Help", sz => (RenderMacArrow(sz, true, false), (int)MathF.Round(sz * 0.14f), (int)MathF.Round(sz * 0.08f)));
+        SaveMulti("AppStarting", sz => (RenderMacArrow(sz, false, true), (int)MathF.Round(sz * 0.14f), (int)MathF.Round(sz * 0.08f)));
+        SaveMulti("Wait", sz => (RenderWaitRing(sz), sz / 2, sz / 2));
+        SaveMulti("Crosshair", sz => (RenderCrosshair(sz), sz / 2, sz / 2));
+        SaveMulti("IBeam", sz => (RenderIBeam(sz), sz / 2, sz / 2));
+        SaveMulti("No", sz => (RenderNoCursor(sz), sz / 2, sz / 2));
+        SaveMulti("SizeNS", sz => (RenderDoubleArrow(sz, 90f), sz / 2, sz / 2));
+        SaveMulti("SizeWE", sz => (RenderDoubleArrow(sz, 0f), sz / 2, sz / 2));
+        SaveMulti("SizeNWSE", sz => (RenderDoubleArrow(sz, 45f), sz / 2, sz / 2));
+        SaveMulti("SizeNESW", sz => (RenderDoubleArrow(sz, 135f), sz / 2, sz / 2));
+        SaveMulti("SizeAll", sz => (RenderFourWayArrow(sz), sz / 2, sz / 2));
+        SaveMulti("Hand", sz => (RenderMacHand(sz), (int)MathF.Round(sz * 0.36f), (int)MathF.Round(sz * 0.11f)));
         return result;
     }
 
-    private static (float X, float Y)[] ArrowPoints() =>
+    // Authentic sleek macOS pointer geometry scaled cleanly to ~56% height of canvas
+    // (~18px tall inside a 32×32 canvas — matching real macOS 1× & Windows aero_arrow.cur!)
+    private static (float X, float Y)[] MacArrowPolygon() =>
     [
-        (0.18f, 0.08f),
-        (0.18f, 0.78f),
-        (0.35f, 0.62f),
-        (0.47f, 0.89f),
-        (0.57f, 0.84f),
-        (0.45f, 0.58f),
-        (0.68f, 0.58f)
+        (0.140f, 0.080f), // sharp tip
+        (0.140f, 0.545f), // left edge bottom
+        (0.242f, 0.448f), // inner notch
+        (0.326f, 0.638f), // tail bottom-left
+        (0.386f, 0.610f), // tail bottom-right
+        (0.304f, 0.422f), // inner crotch
+        (0.452f, 0.422f)  // right wing tip
     ];
 
-    private static byte[] RenderPolygonCursor(int sz, (float X, float Y)[] pts, out int hx, out int hy, float ox, float oy, string? badge = null, bool spinnerDot = false)
+    private static byte[] RenderMacArrow(int sz, bool helpDot, bool busyDot)
     {
-        hx = (int)(pts[0].X * sz);
-        hy = (int)(pts[0].Y * sz);
-        var buf = new byte[sz * sz * 4];
-        var p = pts.Select(pt => (X: (pt.X + ox) * sz, Y: (pt.Y + oy) * sz)).ToArray();
+        var poly = MacArrowPolygon().Select(p => (X: p.X * sz, Y: p.Y * sz)).ToArray();
+        float outlinePx = MathF.Max(0.95f, sz / 32f * 1.05f);
+        float shOffX = sz / 32f * 0.55f;
+        float shOffY = sz / 32f * 1.15f;
+        float shBlur = MathF.Max(1.2f, sz / 32f * 1.35f);
 
-        for (int y = 0; y < sz; y++)
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
+            float d = SignedDistanceToPolygon(sx, sy, poly);
+            float ds = SignedDistanceToPolygon(sx - shOffX, sy - shOffY, poly);
+
+            float a = 0f, r = 0f, g = 0f, b = 0f;
+            if (ds < shBlur)
             {
-                float d = SignedDistanceToPolygon(x + 0.5f, y + 0.5f, p);
-                float dShadow = SignedDistanceToPolygon(x + 0.5f - 1.1f, y + 0.5f - 1.5f, p);
-
-                // macOS signature: solid pure black fill + crisp white 1.35px stroke + faint drop shadow
-                float r = 0, g = 0, b = 0, a = 0;
-                if (dShadow < 2.2f)
-                {
-                    float sh = Math.Clamp((1f - dShadow / 2.2f) * 0.28f, 0f, 0.28f);
-                    a = sh;
-                }
-                if (d < 1.9f)
-                {
-                    float whiteCov = Math.Clamp(0.5f - (d - 1.35f) / 0.9f, 0f, 1f);
-                    float blackCov = Math.Clamp(0.5f - d / 0.9f, 0f, 1f);
-                    float baseR = 1f * whiteCov;
-                    float baseG = 1f * whiteCov;
-                    float baseB = 1f * whiteCov;
-                    float outR = baseR * (1f - blackCov) + 0.04f * blackCov;
-                    float outG = baseG * (1f - blackCov) + 0.04f * blackCov;
-                    float outB = baseB * (1f - blackCov) + 0.05f * blackCov;
-                    float fgA = Math.Max(whiteCov, blackCov);
-                    a = fgA + a * (1f - fgA);
-                    r = outR * fgA; g = outG * fgA; b = outB * fgA;
-                }
-                if (spinnerDot)
-                {
-                    float dx = x + 0.5f - sz * 0.72f, dy = y + 0.5f - sz * 0.74f;
-                    float dist = MathF.Sqrt(dx * dx + dy * dy);
-                    if (dist < sz * 0.16f)
-                    {
-                        float cov = Math.Clamp((sz * 0.16f - dist) / 0.9f, 0f, 1f);
-                        float ring = dist > sz * 0.09f ? 1f : 0f;
-                        r = r * (1 - cov) + (ring * 0.08f) * cov;
-                        g = g * (1 - cov) + (ring * 0.52f) * cov;
-                        b = b * (1 - cov) + (ring * 1.0f) * cov;
-                        a = Math.Max(a, cov);
-                    }
-                }
-                else if (badge == "?")
-                {
-                    float dx = x + 0.5f - sz * 0.73f, dy = y + 0.5f - sz * 0.73f;
-                    float dist = MathF.Sqrt(dx * dx + dy * dy);
-                    if (dist < sz * 0.15f)
-                    {
-                        float cov = Math.Clamp((sz * 0.15f - dist) / 0.9f, 0f, 1f);
-                        r = r * (1 - cov) + 0.06f * cov;
-                        g = g * (1 - cov) + 0.06f * cov;
-                        b = b * (1 - cov) + 0.08f * cov;
-                        a = Math.Max(a, cov);
-                    }
-                }
-
-                WriteStraightBgra(buf, sz, x, y, r, g, b, a);
+                float s = Math.Clamp((1f - ds / shBlur) * 0.24f, 0f, 0.24f);
+                a = s;
             }
-        }
-        return buf;
+            if (d < outlinePx + 0.8f)
+            {
+                float whiteCov = Math.Clamp(0.5f - (d - outlinePx) / 0.85f, 0f, 1f);
+                float blackCov = Math.Clamp(0.5f - d / 0.80f, 0f, 1f);
+                float lum = 1f * (1f - blackCov) + 0.03f * blackCov;
+                float fgA = Math.Max(whiteCov, blackCov);
+                float na = fgA + a * (1f - fgA);
+                if (na > 0.001f)
+                {
+                    r = (lum * fgA) / na;
+                    g = (lum * fgA) / na;
+                    b = (lum * fgA) / na;
+                }
+                a = na;
+            }
+
+            if (busyDot)
+            {
+                float cx = sz * 0.54f, cy = sz * 0.58f, rad = sz * 0.115f;
+                float dist = MathF.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+                if (dist < rad + 1f)
+                {
+                    float cov = Math.Clamp(rad - dist + 0.5f, 0f, 1f);
+                    float ring = Math.Clamp(1f - MathF.Abs(dist - rad * 0.65f) / (rad * 0.28f), 0f, 1f);
+                    float br = 0.96f * (1f - ring) + 0.04f * ring;
+                    float bg = 0.96f * (1f - ring) + 0.52f * ring;
+                    float bb = 0.98f * (1f - ring) + 1.00f * ring;
+                    r = r * (1f - cov) + br * cov;
+                    g = g * (1f - cov) + bg * cov;
+                    b = b * (1f - cov) + bb * cov;
+                    a = Math.Max(a, cov);
+                }
+            }
+            else if (helpDot)
+            {
+                float cx = sz * 0.54f, cy = sz * 0.56f, rad = sz * 0.105f;
+                float dist = MathF.Sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy));
+                if (dist < rad + 1f)
+                {
+                    float cov = Math.Clamp(rad - dist + 0.5f, 0f, 1f);
+                    float lum = dist > rad * 0.80f ? 1f : 0.12f;
+                    r = r * (1f - cov) + lum * cov;
+                    g = g * (1f - cov) + lum * cov;
+                    b = b * (1f - cov) + lum * cov;
+                    a = Math.Max(a, cov);
+                }
+            }
+
+            return (r, g, b, a);
+        });
     }
 
-    private static byte[] RenderHandCursor(int sz)
+    // Authentic sleek macOS white-filled pointing hand with crisp black outline
+    private static byte[] RenderMacHand(int sz)
     {
-        // Clean rounded pointer silhouette approximated cleanly with capsules
-        var buf = new byte[sz * sz * 4];
-        for (int y = 0; y < sz; y++)
+        float strokePx = MathF.Max(0.9f, sz / 32f * 0.95f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float px = (x + 0.5f) / sz, py = (y + 0.5f) / sz;
-                float d = 1f;
-                d = MathF.Min(d, DistCapsule(px, py, 0.36f, 0.13f, 0.36f, 0.52f, 0.068f)); // index
-                d = MathF.Min(d, DistCapsule(px, py, 0.48f, 0.33f, 0.48f, 0.55f, 0.060f)); // middle
-                d = MathF.Min(d, DistCapsule(px, py, 0.59f, 0.37f, 0.59f, 0.57f, 0.056f)); // ring
-                d = MathF.Min(d, DistCapsule(px, py, 0.69f, 0.43f, 0.69f, 0.61f, 0.050f)); // pinky
-                d = MathF.Min(d, DistCapsule(px, py, 0.25f, 0.48f, 0.37f, 0.64f, 0.065f)); // thumb
-                d = MathF.Min(d, DistCapsule(px, py, 0.39f, 0.56f, 0.61f, 0.64f, 0.14f));  // palm
+            float px = sx / sz, py = sy / sz;
+            float d = 1f;
+            d = MathF.Min(d, DistCapsule(px, py, 0.36f, 0.13f, 0.36f, 0.44f, 0.044f)); // index
+            d = MathF.Min(d, DistCapsule(px, py, 0.45f, 0.30f, 0.45f, 0.46f, 0.040f)); // middle
+            d = MathF.Min(d, DistCapsule(px, py, 0.535f, 0.32f, 0.535f, 0.47f, 0.038f)); // ring
+            d = MathF.Min(d, DistCapsule(px, py, 0.61f, 0.36f, 0.61f, 0.50f, 0.034f)); // pinky
+            d = MathF.Min(d, DistCapsule(px, py, 0.24f, 0.41f, 0.34f, 0.53f, 0.044f)); // thumb
+            d = MathF.Min(d, DistCapsule(px, py, 0.37f, 0.47f, 0.54f, 0.53f, 0.105f)); // palm
 
-                float dPx = d * sz;
-                float whiteCov = Math.Clamp(0.5f - (dPx - 1.3f) / 0.9f, 0f, 1f);
-                float blackCov = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float lum = 1f * (1f - blackCov) + 0.05f * blackCov;
-                float a = Math.Max(whiteCov, blackCov);
-                WriteStraightBgra(buf, sz, x, y, lum, lum, lum, a);
-            }
-        }
-        return buf;
+            float dPx = d * sz;
+            if (dPx > strokePx + 0.8f) return (0, 0, 0, 0);
+            float blk = Math.Clamp(0.5f - (dPx - strokePx) / 0.85f, 0f, 1f);
+            float wht = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float lum = 0.05f * (1f - wht) + 1.0f * wht;
+            return (lum, lum, lum, Math.Max(blk, wht));
+        });
     }
 
     private static byte[] RenderIBeam(int sz)
     {
-        var buf = new byte[sz * sz * 4];
-        for (int y = 0; y < sz; y++)
+        float outPx = MathF.Max(0.85f, sz / 32f * 0.85f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float px = (x + 0.5f) / sz, py = (y + 0.5f) / sz;
-                float d = MathF.Min(
-                    DistCapsule(px, py, 0.5f, 0.18f, 0.5f, 0.82f, 0.025f),
-                    MathF.Min(
-                        DistCapsule(px, py, 0.38f, 0.18f, 0.62f, 0.18f, 0.022f),
-                        DistCapsule(px, py, 0.38f, 0.82f, 0.62f, 0.82f, 0.022f)));
-                float dPx = d * sz;
-                float wc = Math.Clamp(0.5f - (dPx - 1.25f) / 0.9f, 0f, 1f);
-                float bc = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float lum = 1f * (1f - bc) + 0.04f * bc;
-                WriteStraightBgra(buf, sz, x, y, lum, lum, lum, Math.Max(wc, bc));
-            }
-        }
-        return buf;
+            float px = sx / sz, py = sy / sz;
+            float d = MathF.Min(
+                DistCapsule(px, py, 0.5f, 0.24f, 0.5f, 0.76f, 0.016f),
+                MathF.Min(
+                    DistCapsule(px, py, 0.41f, 0.24f, 0.59f, 0.24f, 0.014f),
+                    DistCapsule(px, py, 0.41f, 0.76f, 0.59f, 0.76f, 0.014f)));
+            float dPx = d * sz;
+            float wc = Math.Clamp(0.5f - (dPx - outPx) / 0.85f, 0f, 1f);
+            float bc = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float lum = 1f * (1f - bc) + 0.04f * bc;
+            return (lum, lum, lum, Math.Max(wc, bc));
+        });
     }
 
     private static byte[] RenderCrosshair(int sz)
     {
-        var buf = new byte[sz * sz * 4];
-        for (int y = 0; y < sz; y++)
+        float outPx = MathF.Max(0.8f, sz / 32f * 0.85f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float px = (x + 0.5f) / sz, py = (y + 0.5f) / sz;
-                float d = MathF.Min(
-                    DistCapsule(px, py, 0.5f, 0.16f, 0.5f, 0.84f, 0.022f),
-                    DistCapsule(px, py, 0.16f, 0.5f, 0.84f, 0.5f, 0.022f));
-                float dPx = d * sz;
-                float wc = Math.Clamp(0.5f - (dPx - 1.2f) / 0.9f, 0f, 1f);
-                float bc = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float lum = 1f * (1f - bc) + 0.04f * bc;
-                WriteStraightBgra(buf, sz, x, y, lum, lum, lum, Math.Max(wc, bc));
-            }
-        }
-        return buf;
+            float px = sx / sz, py = sy / sz;
+            float d = MathF.Min(
+                DistCapsule(px, py, 0.5f, 0.24f, 0.5f, 0.76f, 0.016f),
+                DistCapsule(px, py, 0.24f, 0.5f, 0.76f, 0.5f, 0.016f));
+            float dPx = d * sz;
+            float wc = Math.Clamp(0.5f - (dPx - outPx) / 0.85f, 0f, 1f);
+            float bc = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float lum = 1f * (1f - bc) + 0.04f * bc;
+            return (lum, lum, lum, Math.Max(wc, bc));
+        });
     }
 
     private static byte[] RenderDoubleArrow(int sz, float angleDeg)
     {
-        var buf = new byte[sz * sz * 4];
         float rad = angleDeg * MathF.PI / 180f;
         float ca = MathF.Cos(-rad), sa = MathF.Sin(-rad);
-        for (int y = 0; y < sz; y++)
+        float outPx = MathF.Max(0.8f, sz / 32f * 0.85f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float rx = (x + 0.5f) / sz - 0.5f;
-                float ry = (y + 0.5f) / sz - 0.5f;
-                float px = rx * ca - ry * sa + 0.5f;
-                float py = rx * sa + ry * ca + 0.5f;
-                float d = DistCapsule(px, py, 0.24f, 0.5f, 0.76f, 0.5f, 0.032f);
-                d = MathF.Min(d, DistCapsule(px, py, 0.18f, 0.5f, 0.34f, 0.35f, 0.032f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.18f, 0.5f, 0.34f, 0.65f, 0.032f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.82f, 0.5f, 0.66f, 0.35f, 0.032f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.82f, 0.5f, 0.66f, 0.65f, 0.032f));
-                float dPx = d * sz;
-                float wc = Math.Clamp(0.5f - (dPx - 1.2f) / 0.9f, 0f, 1f);
-                float bc = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float lum = 1f * (1f - bc) + 0.04f * bc;
-                WriteStraightBgra(buf, sz, x, y, lum, lum, lum, Math.Max(wc, bc));
-            }
-        }
-        return buf;
+            float rx = sx / sz - 0.5f, ry = sy / sz - 0.5f;
+            float px = rx * ca - ry * sa + 0.5f;
+            float py = rx * sa + ry * ca + 0.5f;
+            float d = DistCapsule(px, py, 0.30f, 0.5f, 0.70f, 0.5f, 0.020f);
+            d = MathF.Min(d, DistCapsule(px, py, 0.25f, 0.5f, 0.37f, 0.39f, 0.020f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.25f, 0.5f, 0.37f, 0.61f, 0.020f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.75f, 0.5f, 0.63f, 0.39f, 0.020f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.75f, 0.5f, 0.63f, 0.61f, 0.020f));
+            float dPx = d * sz;
+            float wc = Math.Clamp(0.5f - (dPx - outPx) / 0.85f, 0f, 1f);
+            float bc = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float lum = 1f * (1f - bc) + 0.04f * bc;
+            return (lum, lum, lum, Math.Max(wc, bc));
+        });
     }
 
     private static byte[] RenderFourWayArrow(int sz)
     {
-        var buf = new byte[sz * sz * 4];
-        for (int y = 0; y < sz; y++)
+        float outPx = MathF.Max(0.8f, sz / 32f * 0.80f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float px = (x + 0.5f) / sz, py = (y + 0.5f) / sz;
-                float d = MathF.Min(
-                    DistCapsule(px, py, 0.20f, 0.5f, 0.80f, 0.5f, 0.03f),
-                    DistCapsule(px, py, 0.5f, 0.20f, 0.5f, 0.80f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.16f, 0.5f, 0.28f, 0.38f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.16f, 0.5f, 0.28f, 0.62f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.84f, 0.5f, 0.72f, 0.38f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.84f, 0.5f, 0.72f, 0.62f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.16f, 0.38f, 0.28f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.16f, 0.62f, 0.28f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.84f, 0.38f, 0.72f, 0.03f));
-                d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.84f, 0.62f, 0.72f, 0.03f));
-                float dPx = d * sz;
-                float wc = Math.Clamp(0.5f - (dPx - 1.1f) / 0.9f, 0f, 1f);
-                float bc = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float lum = 1f * (1f - bc) + 0.04f * bc;
-                WriteStraightBgra(buf, sz, x, y, lum, lum, lum, Math.Max(wc, bc));
-            }
-        }
-        return buf;
+            float px = sx / sz, py = sy / sz;
+            float d = MathF.Min(
+                DistCapsule(px, py, 0.28f, 0.5f, 0.72f, 0.5f, 0.019f),
+                DistCapsule(px, py, 0.5f, 0.28f, 0.5f, 0.72f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.24f, 0.5f, 0.33f, 0.41f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.24f, 0.5f, 0.33f, 0.59f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.76f, 0.5f, 0.67f, 0.41f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.76f, 0.5f, 0.67f, 0.59f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.24f, 0.41f, 0.33f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.24f, 0.59f, 0.33f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.76f, 0.41f, 0.67f, 0.019f));
+            d = MathF.Min(d, DistCapsule(px, py, 0.5f, 0.76f, 0.59f, 0.67f, 0.019f));
+            float dPx = d * sz;
+            float wc = Math.Clamp(0.5f - (dPx - outPx) / 0.85f, 0f, 1f);
+            float bc = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float lum = 1f * (1f - bc) + 0.04f * bc;
+            return (lum, lum, lum, Math.Max(wc, bc));
+        });
     }
 
     private static byte[] RenderNoCursor(int sz)
     {
-        var buf = new byte[sz * sz * 4];
-        for (int y = 0; y < sz; y++)
+        float outPx = MathF.Max(0.85f, sz / 32f * 0.85f);
+        return RenderSupersampled(sz, (sx, sy) =>
         {
-            for (int x = 0; x < sz; x++)
-            {
-                float px = (x + 0.5f) / sz - 0.5f, py = (y + 0.5f) / sz - 0.5f;
-                float ring = MathF.Abs(MathF.Sqrt(px * px + py * py) - 0.30f) - 0.042f;
-                float slash = DistCapsule(px + 0.5f, py + 0.5f, 0.29f, 0.29f, 0.71f, 0.71f, 0.038f);
-                float dPx = MathF.Min(ring, slash) * sz;
-                float wc = Math.Clamp(0.5f - (dPx - 1.1f) / 0.9f, 0f, 1f);
-                float rc = Math.Clamp(0.5f - dPx / 0.9f, 0f, 1f);
-                float r = 1f * (1f - rc) + 0.92f * rc;
-                float g = 1f * (1f - rc) + 0.24f * rc;
-                float b = 1f * (1f - rc) + 0.22f * rc;
-                WriteStraightBgra(buf, sz, x, y, r, g, b, Math.Max(wc, rc));
-            }
-        }
-        return buf;
+            float px = sx / sz - 0.5f, py = sy / sz - 0.5f;
+            float ring = MathF.Abs(MathF.Sqrt(px * px + py * py) - 0.22f) - 0.030f;
+            float slash = DistCapsule(px + 0.5f, py + 0.5f, 0.35f, 0.35f, 0.65f, 0.65f, 0.026f);
+            float dPx = MathF.Min(ring, slash) * sz;
+            float wc = Math.Clamp(0.5f - (dPx - outPx) / 0.85f, 0f, 1f);
+            float rc = Math.Clamp(0.5f - dPx / 0.80f, 0f, 1f);
+            float r = 1f * (1f - rc) + 0.92f * rc;
+            float g = 1f * (1f - rc) + 0.22f * rc;
+            float b = 1f * (1f - rc) + 0.20f * rc;
+            return (r, g, b, Math.Max(wc, rc));
+        });
     }
 
-    private static byte[] RenderRingCursor(int sz, uint argb)
+    private static byte[] RenderWaitRing(int sz)
+    {
+        return RenderSupersampled(sz, (sx, sy) =>
+        {
+            float px = sx / sz - 0.5f, py = sy / sz - 0.5f;
+            float dist = MathF.Sqrt(px * px + py * py);
+            float dPx = (MathF.Abs(dist - 0.21f) - 0.042f) * sz;
+            if (dPx > 1.2f) return (0, 0, 0, 0);
+            float cov = Math.Clamp(0.5f - dPx / 0.85f, 0f, 1f);
+            float ang = MathF.Atan2(py, px) / (2f * MathF.PI) + 0.5f;
+            // Subtle macOS gradient ring
+            float r = 0.08f + 0.62f * MathF.Abs(MathF.Sin(ang * MathF.PI * 2f));
+            float g = 0.45f + 0.40f * MathF.Cos(ang * MathF.PI * 2f);
+            float b = 0.98f;
+            return (Math.Clamp(r, 0f, 1f), Math.Clamp(g, 0f, 1f), b, cov);
+        });
+    }
+
+    // 2×2 supersampling (4 samples per pixel) for razor-sharp, flicker-free edges!
+    private static byte[] RenderSupersampled(int sz, Func<float, float, (float R, float G, float B, float A)> shade)
     {
         var buf = new byte[sz * sz * 4];
-        float rr = ((argb >> 16) & 0xFF) / 255f;
-        float gg = ((argb >> 8) & 0xFF) / 255f;
-        float bb = (argb & 0xFF) / 255f;
+        ReadOnlySpan<(float Ox, float Oy)> offsets = [(0.25f, 0.25f), (0.75f, 0.25f), (0.25f, 0.75f), (0.75f, 0.75f)];
         for (int y = 0; y < sz; y++)
         {
             for (int x = 0; x < sz; x++)
             {
-                float px = (x + 0.5f) / sz - 0.5f, py = (y + 0.5f) / sz - 0.5f;
-                float dist = MathF.Sqrt(px * px + py * py);
-                float ring = (MathF.Abs(dist - 0.29f) - 0.055f) * sz;
-                if (ring > 1.5f) continue;
-                float cov = Math.Clamp(0.5f - ring / 0.9f, 0f, 1f);
-                float ang = MathF.Atan2(py, px) / (2f * MathF.PI) + 0.5f;
-                float r = rr * (1f - ang * 0.45f) + 0.65f * ang * 0.45f;
-                float g = gg * (1f - ang * 0.45f) + 0.35f * ang * 0.45f;
-                float b = bb;
-                WriteStraightBgra(buf, sz, x, y, r, g, b, cov);
+                float sr = 0, sg = 0, sb = 0, sa = 0;
+                for (int k = 0; k < 4; k++)
+                {
+                    var (r, g, b, a) = shade(x + offsets[k].Ox, y + offsets[k].Oy);
+                    sr += r * a; sg += g * a; sb += b * a; sa += a;
+                }
+                sa *= 0.25f;
+                int i = (y * sz + x) * 4;
+                if (sa > 0.002f)
+                {
+                    float inv = 0.25f / sa;
+                    buf[i] = (byte)Math.Clamp((int)MathF.Round(sb * inv * 255f), 0, 255);
+                    buf[i + 1] = (byte)Math.Clamp((int)MathF.Round(sg * inv * 255f), 0, 255);
+                    buf[i + 2] = (byte)Math.Clamp((int)MathF.Round(sr * inv * 255f), 0, 255);
+                    buf[i + 3] = (byte)Math.Clamp((int)MathF.Round(sa * 255f), 0, 255);
+                }
             }
         }
         return buf;
@@ -422,43 +436,44 @@ public sealed class MacCursorManager
         return (inside ? -1f : 1f) * MathF.Sqrt(d);
     }
 
-    private static void WriteStraightBgra(byte[] buf, int w, int x, int y, float r, float g, float b, float a)
+    /// <summary>Encodes multiple BGRA cursor frames into a valid multi-DPI Windows .cur file.</summary>
+    private static byte[] EncodeMultiCur(List<(int Size, byte[] Bgra, int HotX, int HotY)> frames)
     {
-        int i = (y * w + x) * 4;
-        float aa = Math.Clamp(a, 0f, 1f);
-        buf[i] = (byte)Math.Clamp((int)MathF.Round(b * 255f), 0, 255);
-        buf[i + 1] = (byte)Math.Clamp((int)MathF.Round(g * 255f), 0, 255);
-        buf[i + 2] = (byte)Math.Clamp((int)MathF.Round(r * 255f), 0, 255);
-        buf[i + 3] = (byte)Math.Clamp((int)MathF.Round(aa * 255f), 0, 255);
+        int headerBytes = 6 + frames.Count * 16;
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+
+        bw.Write((ushort)0);
+        bw.Write((ushort)2); // CUR
+        bw.Write((ushort)frames.Count);
+
+        int offset = headerBytes;
+        var blobs = new List<byte[]>(frames.Count);
+        foreach (var (sz, bgra, hx, hy) in frames)
+        {
+            byte[] blob = BuildDibBlob(bgra, sz, sz);
+            blobs.Add(blob);
+            bw.Write((byte)(sz >= 256 ? 0 : sz));
+            bw.Write((byte)(sz >= 256 ? 0 : sz));
+            bw.Write((byte)0);
+            bw.Write((byte)0);
+            bw.Write((ushort)hx);
+            bw.Write((ushort)hy);
+            bw.Write((uint)blob.Length);
+            bw.Write((uint)offset);
+            offset += blob.Length;
+        }
+        foreach (var blob in blobs) bw.Write(blob);
+        return ms.ToArray();
     }
 
-    /// <summary>Encodes a 32-bit BGRA bitmap into a valid Windows .cur file with hotspot coordinates.</summary>
-    private static byte[] EncodeCur(byte[] bgra, int w, int h, int hotX, int hotY)
+    private static byte[] BuildDibBlob(byte[] bgra, int w, int h)
     {
         int xorSize = w * h * 4;
         int andRowBytes = ((w + 31) / 32) * 4;
         int andSize = andRowBytes * h;
-        int imageSize = 40 + xorSize + andSize;
-
-        using var ms = new MemoryStream(22 + imageSize);
+        using var ms = new MemoryStream(40 + xorSize + andSize);
         using var bw = new BinaryWriter(ms);
-
-        // ICONDIR (type 2 = CUR)
-        bw.Write((ushort)0);
-        bw.Write((ushort)2);
-        bw.Write((ushort)1);
-
-        // ICONDIRENTRY
-        bw.Write((byte)(w >= 256 ? 0 : w));
-        bw.Write((byte)(h >= 256 ? 0 : h));
-        bw.Write((byte)0);
-        bw.Write((byte)0);
-        bw.Write((ushort)hotX);
-        bw.Write((ushort)hotY);
-        bw.Write((uint)imageSize);
-        bw.Write((uint)22);
-
-        // BITMAPINFOHEADER (bottom-up, height * 2 for XOR + AND masks)
         bw.Write((uint)40);
         bw.Write(w);
         bw.Write(h * 2);
