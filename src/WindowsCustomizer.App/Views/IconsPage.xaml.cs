@@ -423,6 +423,15 @@ public sealed partial class IconsPage : Page
         OverlaySymbolBtn.Content = Localizer.T("folders_symbol");
         OverlayPhotoBtn.Content = Localizer.T("folders_photo");
         OpticsExpander.Header = Localizer.T("folders_optics");
+        UseEmojiBtn.Content = Localizer.T("btn_use");
+        ChoosePhotoBtn.Content = Localizer.T("folders_choose_photo_btn");
+        ClearPhotoBtn.Content = Localizer.T("btn_clear");
+        OptTranslucencyLabel.Text = Localizer.T("opt_translucency");
+        OptRefractionLabel.Text = Localizer.T("opt_refraction");
+        OptSpecularLabel.Text = Localizer.T("opt_specular");
+        OptFrostLabel.Text = Localizer.T("opt_frost");
+        OptAberrationLabel.Text = Localizer.T("opt_aberration");
+        ResetOpticsBtn.Content = Localizer.T("folders_reset_optics");
         UpdateTargetHeaderUi(
             _editingFolderPath is null ? null : System.IO.Path.GetFileName(_editingFolderPath.TrimEnd('\\')),
             _editingFolderPath is not null);
@@ -703,24 +712,24 @@ public sealed partial class IconsPage : Page
                     titleRow.Children.Add(new TextBlock { Text = displayName, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                     titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Color), VerticalAlignment = VerticalAlignment.Center });
                     string tag = !string.IsNullOrWhiteSpace(folder.Parameters.CustomImagePath)
-                        ? "Photo"
+                        ? Localizer.T("folders_photo")
                         : $"{MaterialParameters.DisplayName(folder.Material)}{(string.IsNullOrWhiteSpace(folder.Parameters.EmojiGlyph) ? "" : $" · {folder.Parameters.EmojiGlyph}")}";
                     titleRow.Children.Add(new TextBlock { Text = tag, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
                     if (!entry.Exists)
-                        titleRow.Children.Add(new TextBlock { Text = "(Missing)", FontSize = 11.5, Foreground = new SolidColorBrush(Colors.OrangeRed), VerticalAlignment = VerticalAlignment.Center });
+                        titleRow.Children.Add(new TextBlock { Text = Localizer.T("btn_missing"), FontSize = 11.5, Foreground = new SolidColorBrush(Colors.OrangeRed), VerticalAlignment = VerticalAlignment.Center });
                     info.Children.Add(titleRow);
                     info.Children.Add(new TextBlock { Text = folder.FolderPath, FontSize = 11, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], TextTrimming = TextTrimming.CharacterEllipsis });
                     Grid.SetColumn(info, 1);
                     grid.Children.Add(info);
 
                     var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var editBtn = new Button { Content = "Edit", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
+                    var editBtn = new Button { Content = Localizer.T("btn_edit"), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
                     editBtn.Click += (_, _) => LoadFolderForEditing(folder);
                     actions.Children.Add(editBtn);
 
                     if (entry.Exists)
                     {
-                        var openBtn = new Button { Content = "Open", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                        var openBtn = new Button { Content = Localizer.T("btn_open"), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
                         openBtn.Click += (_, _) =>
                         {
                             try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder.FolderPath}\"") { UseShellExecute = true }); }
@@ -729,7 +738,7 @@ public sealed partial class IconsPage : Page
                         actions.Children.Add(openBtn);
                     }
 
-                    var revertBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                    var revertBtn = new Button { Content = Localizer.T("btn_revert"), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
                     revertBtn.Click += async (_, _) =>
                     {
                         if (_isBusy) return;
@@ -837,7 +846,13 @@ public sealed partial class IconsPage : Page
 
     private void ApplySymbolSelection(string? glyph)
     {
-        string? clean = string.IsNullOrWhiteSpace(glyph) ? null : glyph.Trim();
+        string? clean = null;
+        if (!string.IsNullOrWhiteSpace(glyph))
+        {
+            // P2 FIX #16: Keep full first grapheme cluster (supports ZWJ, skin tones, flags, VS16!)
+            var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(glyph.Trim());
+            if (enumerator.MoveNext()) clean = enumerator.GetTextElement();
+        }
         _selectedParams = _selectedParams with { EmojiGlyph = clean, CustomImagePath = null };
         CustomEmojiBox.Text = clean ?? string.Empty;
         UpdateCustomPhotoUi();
@@ -1026,15 +1041,34 @@ public sealed partial class IconsPage : Page
 
         if (ApplyToAllToggle.IsOn)
         {
+            // P1 FIX #4: Explicit confirmation with exact counts before mass apply!
+            int folderCount = AppServices.GetUserDesktopFolders()
+                .Union(_services.Settings.Folders.Select(f => f.FolderPath), StringComparer.OrdinalIgnoreCase)
+                .Count();
+            int sysCount = Enum.GetValues<SystemIconTarget>().Length;
+            int appCount = _services.Settings.EnableThirdPartyAppIconsBeta ? _services.Settings.AppShortcuts.Count : 0;
+
+            var dialog = new ContentDialog
+            {
+                Title = Localizer.T("dlg_apply_all_title"),
+                Content = Localizer.T("dlg_apply_all_body", folderCount, sysCount, appCount),
+                PrimaryButtonText = Localizer.T("btn_apply_all"),
+                CloseButtonText = Localizer.T("btn_cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
             SetBusy(true);
             try
             {
                 var (fOk, sOk, aOk, fail) = await _services.ApplyStyleToEverythingAsync(
                     _selectedColorHex, _selectedMaterial, _selectedParams, SyncAccentToggle.IsOn);
                 string appsMsg = aOk > 0 ? $", {aOk} app(s)" : "";
-                _services.RaiseStatus(fail == 0
-                    ? $"Applied to all: {fOk} folder(s), {sOk} system icon(s){appsMsg}."
-                    : $"Applied with {fail} error(s): {fOk} folder(s), {sOk} system icon(s){appsMsg}.");
+                if (fail == 0)
+                    _services.RaiseStatus($"Applied to all: {fOk} folder(s), {sOk} system icon(s){appsMsg}.");
+                else
+                    _services.RaiseWarning($"Applied with {fail} error(s): {fOk} folder(s), {sOk} system icon(s){appsMsg}.");
                 RefreshFoldersListAsync();
             }
             finally { SetBusy(false); }
@@ -1104,16 +1138,28 @@ public sealed partial class IconsPage : Page
         string? picked = await FolderPickerHelper.PickFolderAsync(App.MainWindowInstance);
         if (string.IsNullOrWhiteSpace(picked)) return;
 
-        SetBusy(true);
-        try
+        // P1 FIX #5: Picking a folder selects it for LIVE PREVIEW first instead of applying immediately!
+        string normalized = BackupManager.NormalizePath(picked);
+        var existing = _services.Settings.Folders.FirstOrDefault(f =>
+            string.Equals(BackupManager.NormalizePath(f.FolderPath), normalized, StringComparison.OrdinalIgnoreCase));
+
+        _suppressUiEvents = true;
+        ApplyToAllToggle.IsOn = false;
+        _suppressUiEvents = false;
+
+        if (existing is not null)
         {
-            var res = await _services.AddOrApplyFolderAsync(
-                picked, _selectedColorHex, _selectedMaterial, _selectedParams,
-                followGlobal: _editingFolderPath is null, syncWithAccent: SyncAccentToggle.IsOn);
-            _services.RaiseStatus(res.Message);
-            RefreshFoldersListAsync();
+            LoadFolderForEditing(existing);
         }
-        finally { SetBusy(false); }
+        else
+        {
+            _editingFolderPath = normalized;
+            string name = System.IO.Path.GetFileName(normalized.TrimEnd('\\'));
+            if (string.IsNullOrEmpty(name)) name = normalized;
+            UpdateTargetHeaderUi(name, isSingleFolder: true);
+            SchedulePreviewRender(immediate: true);
+        }
+        _services.RaiseStatus($"Selected \"{System.IO.Path.GetFileName(normalized.TrimEnd('\\'))}\" — preview your style and click Apply.", AppServices.StatusSeverity.Info);
     }
 
     private async void OnApplyAllFoldersOnlyClicked(object sender, RoutedEventArgs e)

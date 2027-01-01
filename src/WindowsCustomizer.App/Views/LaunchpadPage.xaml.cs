@@ -66,27 +66,67 @@ public sealed partial class LaunchpadPage : Page
         LpRowsDesc.Text = Localizer.T("lp_rows_desc");
     }
 
+    private void SelectHotkey(string hk)
+    {
+        foreach (var item in HotkeyCombo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, hk, StringComparison.OrdinalIgnoreCase))
+            {
+                HotkeyCombo.SelectedItem = item;
+                return;
+            }
+        }
+        HotkeyCombo.SelectedIndex = 0;
+    }
+
     private void OnEnableToggled(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         bool on = EnableLaunchpadToggle.IsOn;
-        App.Services.Settings.EnableLaunchpad = on;
-        App.Services.SaveSettingsQuiet();
-        bool ok = App.MainWindowInstance?.ConfigureLaunchpad(on, App.Services.Settings.LaunchpadHotkey) ?? false;
-        if (on && !ok)
-            App.Services.RaiseStatus($"Hotkey {App.Services.Settings.LaunchpadHotkey} is used by another app — try another shortcut.");
+        if (on)
+        {
+            bool ok = App.MainWindowInstance?.ConfigureLaunchpad(true, App.Services.Settings.LaunchpadHotkey) ?? false;
+            if (!ok)
+            {
+                _loading = true;
+                EnableLaunchpadToggle.IsOn = false;
+                _loading = false;
+                App.Services.Settings.EnableLaunchpad = false;
+                App.Services.SaveSettingsQuiet();
+                App.Services.RaiseWarning(Localizer.T("hotkey_not_registered", App.Services.Settings.LaunchpadHotkey));
+                return;
+            }
+            App.Services.Settings.EnableLaunchpad = true;
+            App.Services.SaveSettingsQuiet();
+        }
+        else
+        {
+            App.Services.Settings.EnableLaunchpad = false;
+            App.Services.SaveSettingsQuiet();
+            App.MainWindowInstance?.ConfigureLaunchpad(false, App.Services.Settings.LaunchpadHotkey);
+        }
     }
 
     private void OnHotkeyChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || HotkeyCombo.SelectedItem is not ComboBoxItem ci || ci.Tag is not string hk) return;
-        App.Services.Settings.LaunchpadHotkey = hk;
-        App.Services.SaveSettingsQuiet();
+        string prev = App.Services.Settings.LaunchpadHotkey;
+        if (string.Equals(prev, hk, StringComparison.OrdinalIgnoreCase)) return;
+
         if (App.Services.Settings.EnableLaunchpad)
         {
             bool ok = App.MainWindowInstance?.ConfigureLaunchpad(true, hk) ?? false;
-            if (!ok) App.Services.RaiseStatus($"Hotkey {hk} is used by another app — try another shortcut.");
+            if (!ok)
+            {
+                _loading = true;
+                SelectHotkey(prev);
+                _loading = false;
+                App.Services.RaiseWarning(Localizer.T("hotkey_not_registered", hk));
+                return;
+            }
         }
+        App.Services.Settings.LaunchpadHotkey = hk;
+        App.Services.SaveSettingsQuiet();
     }
 
     private void OnOptionChanged(object sender, RoutedEventArgs e)
@@ -103,8 +143,19 @@ public sealed partial class LaunchpadPage : Page
     private void OnOpenClicked(object sender, RoutedEventArgs e) =>
         App.MainWindowInstance?.ShowLaunchpadNow();
 
-    private void OnResetLayoutClicked(object sender, RoutedEventArgs e)
+    private async void OnResetLayoutClicked(object sender, RoutedEventArgs e)
     {
+        var dialog = new ContentDialog
+        {
+            Title = Localizer.T("dlg_reset_lp_title"),
+            Content = Localizer.T("dlg_reset_lp_body"),
+            PrimaryButtonText = Localizer.T("btn_revert"),
+            CloseButtonText = Localizer.T("btn_cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
         App.MainWindowInstance?.ResetLaunchpadLayout();
         App.Services.RaiseStatus(Localizer.T("lp_reset_done"));
     }

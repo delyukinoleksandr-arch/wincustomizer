@@ -32,8 +32,9 @@ public sealed class AppServices : IDisposable
 
     private readonly object _stateLock = new();
 
+    public enum StatusSeverity { Info = 0, Success = 1, Warning = 2, Error = 3 }
     public event EventHandler? StateChanged;
-    public event EventHandler<string>? StatusNotification;
+    public event EventHandler<(string Message, StatusSeverity Severity)>? StatusNotification;
     public event EventHandler<string>? AccentColorChanged;
 
     public AppServices()
@@ -111,7 +112,7 @@ public sealed class AppServices : IDisposable
                     && string.Equals(Settings.SkippedUpdateVersion, info.LatestVersion, StringComparison.OrdinalIgnoreCase);
                 if (!skipped)
                 {
-                    StatusNotification?.Invoke(this, $"New update available: v{info.LatestVersion}. Open Updates to install or skip.");
+                    StatusNotification?.Invoke(this, ($"New update available: v{info.LatestVersion}. Open Updates to install or skip.", StatusSeverity.Info));
                 }
             }
             StateChanged?.Invoke(this, EventArgs.Empty);
@@ -140,7 +141,14 @@ public sealed class AppServices : IDisposable
         }
     }
 
-    public void RaiseStatus(string message) => StatusNotification?.Invoke(this, message);
+    public void RaiseStatus(string message, StatusSeverity severity = StatusSeverity.Success) =>
+        StatusNotification?.Invoke(this, (message, severity));
+
+    public void RaiseError(string message) =>
+        StatusNotification?.Invoke(this, (message, StatusSeverity.Error));
+
+    public void RaiseWarning(string message) =>
+        StatusNotification?.Invoke(this, (message, StatusSeverity.Warning));
 
     public void SetLanguage(string code)
     {
@@ -535,6 +543,7 @@ public sealed class AppServices : IDisposable
         }
 
         // Restore all 6 system icons (deferring shell notification until the end)
+        // P0 FIX: Only remove a SystemIcons record when restore SUCCEEDS!
         foreach (var target in Enum.GetValues<SystemIconTarget>())
         {
             string? prevIcon;
@@ -543,14 +552,19 @@ public sealed class AppServices : IDisposable
                 prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
             }
             var res = SystemIconManager.Restore(target, prevIcon, notifyShell: false);
-            lock (_stateLock)
+            if (res.Success)
             {
-                Settings.SystemIcons.RemoveAll(s => s.Target == target);
+                lock (_stateLock)
+                {
+                    Settings.SystemIcons.RemoveAll(s => s.Target == target);
+                }
+                sOk++;
             }
-            if (res.Success) sOk++; else fail++;
+            else fail++;
         }
 
         // Restore ALL customized app shortcuts regardless of whether Beta toggle is currently on
+        // P0 FIX: Only remove an AppShortcuts record when restore SUCCEEDS!
         List<AppShortcutCustomization> shortcuts;
         lock (_stateLock)
         {
@@ -559,20 +573,28 @@ public sealed class AppServices : IDisposable
         foreach (var sc in shortcuts)
         {
             var res = ShortcutIconManager.Restore(sc.ShortcutPath, sc.OriginalIconPath, sc.OriginalIconIndex, sc.ActiveIconPath);
-            lock (_stateLock)
+            if (res.Success)
             {
-                Settings.AppShortcuts.RemoveAll(s => string.Equals(s.ShortcutPath, sc.ShortcutPath, StringComparison.OrdinalIgnoreCase));
+                lock (_stateLock)
+                {
+                    Settings.AppShortcuts.RemoveAll(s => string.Equals(s.ShortcutPath, sc.ShortcutPath, StringComparison.OrdinalIgnoreCase));
+                }
+                aOk++;
             }
-            if (res.Success) aOk++; else fail++;
+            else fail++;
         }
 
+        List<string?> remainingIcons;
+        List<string> remainingFolders;
         lock (_stateLock)
         {
             ConfigManager.Save(Settings);
+            remainingIcons = Settings.Folders.Select(f => f.ActiveIconPath).ToList();
+            remainingFolders = Settings.Folders.Select(f => f.FolderPath).ToList();
         }
 
         ExplorerCacheRefresher.NotifyAssociationsChanged();
-        FolderEngine.CleanupOrphanedIcons([]);
+        FolderEngine.CleanupOrphanedIcons(remainingIcons, remainingFolders.Concat(allPaths));
         StateChanged?.Invoke(this, EventArgs.Empty);
         return (fOk, sOk, aOk, fail);
     });
@@ -701,12 +723,16 @@ public sealed class AppServices : IDisposable
             if (res.Success) ok++; else fail++;
         }
 
+        List<string?> remainingIcons;
+        List<string> remainingFolders;
         lock (_stateLock)
         {
             ConfigManager.Save(Settings);
+            remainingIcons = Settings.Folders.Select(f => f.ActiveIconPath).ToList();
+            remainingFolders = Settings.Folders.Select(f => f.FolderPath).ToList();
         }
         ExplorerCacheRefresher.RefreshShellIcons();
-        FolderEngine.CleanupOrphanedIcons([]);
+        FolderEngine.CleanupOrphanedIcons(remainingIcons, remainingFolders);
         StateChanged?.Invoke(this, EventArgs.Empty);
         return (ok, fail);
     }
@@ -791,11 +817,15 @@ public sealed class AppServices : IDisposable
                 prevIcon = Settings.SystemIcons.FirstOrDefault(s => s.Target == target)?.ActiveIconPath;
             }
             var res = SystemIconManager.Restore(target, prevIcon, notifyShell: false);
-            lock (_stateLock)
+            if (res.Success)
             {
-                Settings.SystemIcons.RemoveAll(s => s.Target == target);
+                lock (_stateLock)
+                {
+                    Settings.SystemIcons.RemoveAll(s => s.Target == target);
+                }
+                ok++;
             }
-            if (res.Success) ok++; else fail++;
+            else fail++;
         }
         lock (_stateLock) { ConfigManager.Save(Settings); }
         ExplorerCacheRefresher.NotifyAssociationsChanged();
@@ -906,11 +936,31 @@ public sealed class AppServices : IDisposable
     {
         lock (_stateLock)
         {
+            // P0 FIX: Preserve ALL applied customization records so nothing becomes orphaned/unrestorable!
             var preservedFolders = Settings.Folders;
-            Settings = new AppSettings { Folders = preservedFolders };
+            var preservedSystem = Settings.SystemIcons;
+            var preservedShortcuts = Settings.AppShortcuts;
+            Settings = new AppSettings
+            {
+                Folders = preservedFolders,
+                SystemIcons = preservedSystem,
+                AppShortcuts = preservedShortcuts
+            };
             StartupManager.SetEnabled(false);
             ConfigManager.Save(Settings);
         }
+        Localizer.SetLanguage(Settings.Language, notify: true);
+        if (Settings.EnableExplorerContextMenu)
+        {
+            ContextMenuManager.SetEnabled(true);
+            Settings.ContextMenuSchemaVersion = ContextMenuManager.CurrentSchemaVersion;
+            ConfigManager.Save(Settings);
+        }
+        else
+        {
+            ContextMenuManager.SetEnabled(false);
+        }
+        ApplySpotlightClipboardState();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -966,7 +1016,7 @@ public sealed class AppServices : IDisposable
                 ConfigManager.Save(Settings);
             }
             if (targets.Count > 0) ExplorerCacheRefresher.RefreshShellIcons();
-            StatusNotification?.Invoke(this, $"Synced folders with new Windows accent color ({newHex}).");
+            StatusNotification?.Invoke(this, ($"Synced folders with new Windows accent color ({newHex}).", StatusSeverity.Info));
         }
         AccentColorChanged?.Invoke(this, newHex);
         StateChanged?.Invoke(this, EventArgs.Empty);

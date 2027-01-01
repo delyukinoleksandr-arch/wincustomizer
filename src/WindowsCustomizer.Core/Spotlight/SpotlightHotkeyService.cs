@@ -23,9 +23,11 @@ public sealed class SpotlightHotkeyService : IDisposable
     private IntPtr _hwnd;
     private bool _registered;
     private bool _disposed;
+    private string? _registeredHotkeyName;
 
     public event EventHandler? HotkeyPressed;
     public bool IsRegistered => _registered;
+    public string? RegisteredHotkeyName => _registeredHotkeyName;
 
     public SpotlightHotkeyService()
     {
@@ -34,15 +36,33 @@ public sealed class SpotlightHotkeyService : IDisposable
 
     public bool Register(string hotkeyName)
     {
-        Unregister();
         if (_disposed) return false;
 
         EnsureWindow();
         if (_hwnd == IntPtr.Zero) return false;
 
+        string? prevName = _registered ? _registeredHotkeyName : null;
+        Unregister();
+
         uint mods = ParseModifiers(hotkeyName) | MOD_NOREPEAT;
-        _registered = RegisterHotKey(_hwnd, HOTKEY_ID, mods, VK_SPACE);
-        return _registered;
+        if (RegisterHotKey(_hwnd, HOTKEY_ID, mods, VK_SPACE))
+        {
+            _registered = true;
+            _registeredHotkeyName = hotkeyName;
+            return true;
+        }
+
+        // Restore previous working hotkey if the new one conflicts
+        if (!string.IsNullOrWhiteSpace(prevName))
+        {
+            uint prevMods = ParseModifiers(prevName) | MOD_NOREPEAT;
+            if (RegisterHotKey(_hwnd, HOTKEY_ID, prevMods, VK_SPACE))
+            {
+                _registered = true;
+                _registeredHotkeyName = prevName;
+            }
+        }
+        return false;
     }
 
     public void Unregister()
@@ -51,6 +71,7 @@ public sealed class SpotlightHotkeyService : IDisposable
         {
             try { UnregisterHotKey(_hwnd, HOTKEY_ID); } catch { }
             _registered = false;
+            _registeredHotkeyName = null;
         }
     }
 

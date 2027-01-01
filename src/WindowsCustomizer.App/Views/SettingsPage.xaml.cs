@@ -207,15 +207,14 @@ public sealed partial class SettingsPage : Page
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
             _services.ResetAppSettingsOnly();
-            _services.SetLanguage("en-US");
             _loading = true;
-            StartWithWindowsToggle.IsOn = false;
-            MinimizeToTrayToggle.IsOn = true;
-            SelectLanguageByTag("en-US");
+            StartWithWindowsToggle.IsOn = StartupManager.IsEnabled();
+            MinimizeToTrayToggle.IsOn = _services.Settings.MinimizeToTray;
+            ContextMenuToggle.IsOn = ContextMenuManager.IsRegistered();
+            SelectLanguageByTag(_services.Settings.Language);
             ApplyLocalization();
             _loading = false;
-            App.MainWindowInstance?.ApplyThemePreference(_services.Settings.Theme);
-            App.MainWindowInstance?.ApplyBackdropPreference(_services.Settings.Backdrop);
+            App.MainWindowInstance?.SyncServicesFromSettings();
             _services.RaiseStatus("Application settings reset to defaults.");
         }
     }

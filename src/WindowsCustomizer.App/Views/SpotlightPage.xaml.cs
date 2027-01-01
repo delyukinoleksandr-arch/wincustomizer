@@ -75,12 +75,31 @@ public sealed partial class SpotlightPage : Page
     {
         if (_loading) return;
         bool on = EnableSpotlightToggle.IsOn;
-        _services.Settings.EnableSpotlight = on;
-        _services.SaveSettings();
-        bool ok = App.MainWindowInstance?.ConfigureSpotlight(on, _services.Settings.SpotlightHotkey) ?? false;
-        _services.RaiseStatus(on
-            ? (ok ? $"Spotlight enabled ({_services.Settings.SpotlightHotkey})." : "Spotlight enabled, but hotkey may be in use by another app.")
-            : "Spotlight disabled.");
+        if (on)
+        {
+            bool ok = App.MainWindowInstance?.ConfigureSpotlight(true, _services.Settings.SpotlightHotkey) ?? false;
+            if (!ok)
+            {
+                _loading = true;
+                EnableSpotlightToggle.IsOn = false;
+                _loading = false;
+                _services.Settings.EnableSpotlight = false;
+                _services.SaveSettingsQuiet();
+                App.MainWindowInstance?.ConfigureSpotlight(false, _services.Settings.SpotlightHotkey);
+                _services.RaiseWarning(Localizer.T("hotkey_not_registered", _services.Settings.SpotlightHotkey));
+                return;
+            }
+            _services.Settings.EnableSpotlight = true;
+            _services.SaveSettings();
+            _services.RaiseStatus($"Spotlight enabled ({_services.Settings.SpotlightHotkey}).");
+        }
+        else
+        {
+            _services.Settings.EnableSpotlight = false;
+            _services.SaveSettings();
+            App.MainWindowInstance?.ConfigureSpotlight(false, _services.Settings.SpotlightHotkey);
+            _services.RaiseStatus("Spotlight disabled.", AppServices.StatusSeverity.Info);
+        }
     }
 
     private void OnHotkeyChanged(object sender, SelectionChangedEventArgs e)
@@ -88,14 +107,29 @@ public sealed partial class SpotlightPage : Page
         if (_loading) return;
         if (HotkeyCombo.SelectedItem is ComboBoxItem item && item.Tag is string hk)
         {
-            _services.Settings.SpotlightHotkey = hk;
-            _services.SaveSettingsQuiet();
+            string prev = _services.Settings.SpotlightHotkey;
+            if (string.Equals(prev, hk, StringComparison.OrdinalIgnoreCase)) return;
+
             if (_services.Settings.EnableSpotlight)
             {
                 bool ok = App.MainWindowInstance?.ConfigureSpotlight(true, hk) ?? false;
-                _services.RaiseStatus(ok
-                    ? $"Spotlight hotkey updated to {hk}."
-                    : $"Could not register {hk} — try another shortcut.");
+                if (!ok)
+                {
+                    // HotkeyService automatically kept the previous working combo registered!
+                    _loading = true;
+                    SelectHotkey(prev);
+                    _loading = false;
+                    _services.RaiseWarning(Localizer.T("hotkey_not_registered", hk));
+                    return;
+                }
+                _services.Settings.SpotlightHotkey = hk;
+                _services.SaveSettingsQuiet();
+                _services.RaiseStatus($"Spotlight hotkey updated to {hk}.");
+            }
+            else
+            {
+                _services.Settings.SpotlightHotkey = hk;
+                _services.SaveSettingsQuiet();
             }
         }
     }

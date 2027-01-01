@@ -177,7 +177,7 @@ public sealed partial class SystemAppsPage : Page
                     {
                         titleRow.Children.Add(new Ellipse { Width = 9, Height = 9, Fill = BitmapHelper.BrushFromHex(entry.Record.ColorHex), VerticalAlignment = VerticalAlignment.Center });
                         string lbl = !string.IsNullOrWhiteSpace(entry.Record.Parameters.CustomImagePath)
-                            ? "Photo"
+                            ? Localizer.T("folders_photo")
                             : MaterialParameters.DisplayName(entry.Record.Material);
                         titleRow.Children.Add(new TextBlock { Text = lbl, FontSize = 11.5, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center });
                     }
@@ -187,7 +187,7 @@ public sealed partial class SystemAppsPage : Page
                     grid.Children.Add(info);
 
                     var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var photoBtn = new Button { Content = "Photo…", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                    var photoBtn = new Button { Content = Localizer.T("btn_photo"), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
                     photoBtn.Click += async (_, _) =>
                     {
                         if (_isBusy || App.MainWindowInstance is null) return;
@@ -205,7 +205,7 @@ public sealed partial class SystemAppsPage : Page
                     };
                     actions.Children.Add(photoBtn);
 
-                    var applyBtn = new Button { Content = "Apply", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
+                    var applyBtn = new Button { Content = Localizer.T("btn_apply"), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
                     applyBtn.Click += async (_, _) =>
                     {
                         if (_isBusy) return;
@@ -223,7 +223,7 @@ public sealed partial class SystemAppsPage : Page
 
                     if (entry.HasCustom)
                     {
-                        var revertBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                        var revertBtn = new Button { Content = Localizer.T("btn_revert"), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
                         revertBtn.Click += async (_, _) =>
                         {
                             if (_isBusy) return;
@@ -281,11 +281,24 @@ public sealed partial class SystemAppsPage : Page
     private async void OnRestoreAllSystemClicked(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
+        int sysCount = Enum.GetValues<SystemIconTarget>().Length;
+        var dialog = new ContentDialog
+        {
+            Title = Localizer.T("dlg_restore_sys_title"),
+            Content = Localizer.T("dlg_restore_sys_body", sysCount),
+            PrimaryButtonText = Localizer.T("btn_restore_all"),
+            CloseButtonText = Localizer.T("btn_cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
         SetBusy(true);
         try
         {
             var (ok, fail) = await _services.RestoreAllSystemIconsAsync();
-            _services.RaiseStatus(fail == 0 ? $"Restored {ok} system icon(s)." : $"Restored {ok}; {fail} failed.");
+            if (fail == 0) _services.RaiseStatus($"Restored {ok} system icon(s).");
+            else _services.RaiseWarning($"Restored {ok}; {fail} failed.");
             RefreshSystemIconsListAsync();
         }
         finally { SetBusy(false); }
@@ -295,35 +308,68 @@ public sealed partial class SystemAppsPage : Page
     {
         if (!_isReady) return;
         bool enabled = EnableAppsBetaToggle.IsOn;
-        _services.Settings.EnableThirdPartyAppIconsBeta = enabled;
-        _services.SaveSettingsQuiet();
-        AppsBetaActionsPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
 
         if (enabled)
         {
+            _services.Settings.EnableThirdPartyAppIconsBeta = true;
+            _services.SaveSettingsQuiet();
+            AppsBetaActionsPanel.Visibility = Visibility.Visible;
             RefreshAppsListAsync(rescanDesktop: true);
+            return;
         }
-        else
+
+        // P1 FIX #3: Warn before disabling if customized app shortcuts exist!
+        int customCount = _services.Settings.AppShortcuts.Count;
+        if (customCount > 0)
         {
+            var dialog = new ContentDialog
+            {
+                Title = Localizer.T("dlg_beta_off_title"),
+                Content = Localizer.T("dlg_beta_off_body", customCount),
+                PrimaryButtonText = Localizer.T("dlg_beta_disable_restore"),
+                SecondaryButtonText = Localizer.T("dlg_beta_disable_keep"),
+                CloseButtonText = Localizer.T("btn_cancel"),
+                DefaultButton = ContentDialogButton.Close,
+                XamlRoot = XamlRoot
+            };
+            var choice = await dialog.ShowAsync();
+            if (choice == ContentDialogResult.None)
+            {
+                _isReady = false;
+                EnableAppsBetaToggle.IsOn = true;
+                _isReady = true;
+                return;
+            }
+
+            _services.Settings.EnableThirdPartyAppIconsBeta = false;
+            _services.SaveSettingsQuiet();
+            AppsBetaActionsPanel.Visibility = Visibility.Collapsed;
             AppsListPanel.Children.Clear();
-            if (_services.Settings.AppShortcuts.Count > 0)
+
+            if (choice == ContentDialogResult.Primary)
             {
                 SetBusy(true);
                 try
                 {
                     var (restored, failed) = await _services.RestoreAllAppShortcutsAsync();
                     _cachedShortcuts.Clear();
-                    _services.RaiseStatus(failed == 0
-                        ? $"Apps (Beta) disabled — restored {restored} shortcut(s)."
-                        : $"Apps (Beta) disabled — restored {restored}; {failed} failed.");
+                    if (failed == 0) _services.RaiseStatus($"Apps (Beta) disabled — restored {restored} shortcut(s).");
+                    else _services.RaiseWarning($"Apps (Beta) disabled — restored {restored}; {failed} failed.");
                 }
                 finally { SetBusy(false); }
             }
             else
             {
-                _services.RaiseStatus("Apps (Beta) disabled.");
+                _services.RaiseStatus("Apps (Beta) disabled. Shortcut records were kept so you can restore them anytime.", AppServices.StatusSeverity.Info);
             }
+            return;
         }
+
+        _services.Settings.EnableThirdPartyAppIconsBeta = false;
+        _services.SaveSettingsQuiet();
+        AppsBetaActionsPanel.Visibility = Visibility.Collapsed;
+        AppsListPanel.Children.Clear();
+        _services.RaiseStatus("Apps (Beta) disabled.", AppServices.StatusSeverity.Info);
     }
 
     private void OnScanShortcutsClicked(object sender, RoutedEventArgs e) => RefreshAppsListAsync(rescanDesktop: true);
@@ -440,7 +486,7 @@ public sealed partial class SystemAppsPage : Page
                     grid.Children.Add(info);
 
                     var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-                    var applyBtn = new Button { Content = "Apply", CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
+                    var applyBtn = new Button { Content = Localizer.T("btn_apply"), CornerRadius = new CornerRadius(7), Padding = new Thickness(12, 5, 12, 5) };
                     applyBtn.Click += async (_, _) =>
                     {
                         if (_isBusy) return;
@@ -457,7 +503,7 @@ public sealed partial class SystemAppsPage : Page
 
                     if (entry.HasCustom)
                     {
-                        var revertBtn = new Button { Content = "Revert", CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
+                        var revertBtn = new Button { Content = Localizer.T("btn_revert"), CornerRadius = new CornerRadius(7), Padding = new Thickness(10, 5, 10, 5) };
                         revertBtn.Click += async (_, _) =>
                         {
                             if (_isBusy) return;

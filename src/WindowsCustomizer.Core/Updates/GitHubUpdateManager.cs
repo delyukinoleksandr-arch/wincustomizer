@@ -11,7 +11,7 @@ namespace WindowsCustomizer.Core.Updates;
 /// </summary>
 public sealed class GitHubUpdateManager
 {
-    public const string CurrentAppVersion = "1.0.0";
+    public const string CurrentAppVersion = "1.1.0";
     public const string DefaultRepository = "delyukinoleksandr-arch/wincustomizer";
 
     private readonly HttpClient _http;
@@ -170,6 +170,41 @@ public sealed class GitHubUpdateManager
         {
             try { if (File.Exists(targetPath)) File.Delete(targetPath); } catch { }
             return (false, null, $"Download failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Re-verifies an already-downloaded installer file against its expected SHA-256 digest
+    /// immediately before launching it so tampered or corrupted files are never executed.
+    /// </summary>
+    public static async Task<(bool Verified, string Message)> VerifyFileSha256Async(
+        string? filePath,
+        string? expectedSha256,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            return (false, "Installer file is missing. Please download it again.");
+
+        if (string.IsNullOrWhiteSpace(expectedSha256))
+            return (false, "Release does not provide a SHA-256 digest. Refusing to run an unverified file.");
+
+        try
+        {
+            string actualHash;
+            await using (var fs = File.OpenRead(filePath))
+            {
+                byte[] hash = await SHA256.HashDataAsync(fs, ct);
+                actualHash = Convert.ToHexString(hash).ToLowerInvariant();
+            }
+
+            if (!string.Equals(actualHash, expectedSha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                return (false, "SHA-256 integrity check failed! The file may have been modified. Refusing to run.");
+
+            return (true, $"Verified SHA-256 ({actualHash[..12]}...).");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Failed to verify installer integrity: {ex.Message}");
         }
     }
 

@@ -24,22 +24,42 @@ public sealed class LaunchpadHotkeyService : IDisposable
     private IntPtr _hwnd;
     private bool _registered;
     private bool _disposed;
+    private string? _registeredHotkeyName;
 
     public event EventHandler? HotkeyPressed;
     public bool IsRegistered => _registered;
+    public string? RegisteredHotkeyName => _registeredHotkeyName;
 
     public bool Register(string hotkeyName)
     {
-        Unregister();
         if (_disposed) return false;
 
         EnsureWindow();
         if (_hwnd == IntPtr.Zero) return false;
 
+        string? prevName = _registered ? _registeredHotkeyName : null;
+        Unregister();
+
         _activeInstance = this;
         var (mods, vk) = ParseHotkey(hotkeyName);
-        _registered = RegisterHotKey(_hwnd, HOTKEY_ID, mods | MOD_NOREPEAT, vk);
-        return _registered;
+        if (RegisterHotKey(_hwnd, HOTKEY_ID, mods | MOD_NOREPEAT, vk))
+        {
+            _registered = true;
+            _registeredHotkeyName = hotkeyName;
+            return true;
+        }
+
+        // Restore previous working hotkey if the new one conflicts
+        if (!string.IsNullOrWhiteSpace(prevName))
+        {
+            var (pm, pv) = ParseHotkey(prevName);
+            if (RegisterHotKey(_hwnd, HOTKEY_ID, pm | MOD_NOREPEAT, pv))
+            {
+                _registered = true;
+                _registeredHotkeyName = prevName;
+            }
+        }
+        return false;
     }
 
     public void Unregister()
@@ -48,6 +68,7 @@ public sealed class LaunchpadHotkeyService : IDisposable
         {
             try { UnregisterHotKey(_hwnd, HOTKEY_ID); } catch { }
             _registered = false;
+            _registeredHotkeyName = null;
         }
     }
 

@@ -85,8 +85,19 @@ public sealed partial class WidgetsPage : Page
         App.MainWindowInstance?.SetWidgetsAlwaysOnTop(AlwaysOnTopToggle.IsOn);
     }
 
-    private void OnResetLayoutClicked(object sender, RoutedEventArgs e)
+    private async void OnResetLayoutClicked(object sender, RoutedEventArgs e)
     {
+        var dialog = new ContentDialog
+        {
+            Title = Localizer.T("dlg_reset_wid_title"),
+            Content = Localizer.T("dlg_reset_wid_body"),
+            PrimaryButtonText = Localizer.T("btn_revert"),
+            CloseButtonText = Localizer.T("btn_cancel"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+
         foreach (var cfg in App.Services.Settings.Widgets)
         {
             if (cfg.Anchor == TaskbarWidgetAnchor.Free)
@@ -197,7 +208,7 @@ public sealed partial class WidgetsPage : Page
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var anchorCombo = new ComboBox { Header = "Position", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var anchorCombo = new ComboBox { Header = Localizer.T("wid_position"), HorizontalAlignment = HorizontalAlignment.Stretch };
         anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbleft"), Tag = TaskbarWidgetAnchor.TaskbarLeft });
         anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbright"), Tag = TaskbarWidgetAnchor.TaskbarRight });
         anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_ableft"), Tag = TaskbarWidgetAnchor.AboveLeft });
@@ -205,7 +216,7 @@ public sealed partial class WidgetsPage : Page
         anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_free"), Tag = TaskbarWidgetAnchor.Free });
         anchorCombo.SelectedIndex = (int)cfg.Anchor;
 
-        var sizeCombo = new ComboBox { Header = "Size", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var sizeCombo = new ComboBox { Header = Localizer.T("wid_size"), HorizontalAlignment = HorizontalAlignment.Stretch };
         sizeCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_size_compact"), Tag = TaskbarWidgetSize.CompactPill });
         sizeCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_size_wide"), Tag = TaskbarWidgetSize.WidePill });
         sizeCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_size_square"), Tag = TaskbarWidgetSize.Square });
@@ -229,7 +240,7 @@ public sealed partial class WidgetsPage : Page
         };
         controls.Children.Add(sizeCombo);
 
-        var styleCombo = new ComboBox { Header = "Style", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var styleCombo = new ComboBox { Header = Localizer.T("wid_style"), HorizontalAlignment = HorizontalAlignment.Stretch };
         styleCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_style_fluent"), Tag = TaskbarWidgetStyle.VanillaFluent });
         styleCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_style_clear"), Tag = TaskbarWidgetStyle.Transparent });
         styleCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_style_blur"), Tag = TaskbarWidgetStyle.FrostedBlur });

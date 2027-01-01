@@ -253,14 +253,55 @@ public sealed class FolderCustomizationEngine
         }
     }
 
-    /// <summary>Safely removes orphaned .ico files inside our Icons directory that are no longer referenced.</summary>
-    public void CleanupOrphanedIcons(IEnumerable<string?> activeIconPaths)
+    /// <summary>
+    /// Safely removes orphaned .ico files inside our Icons directory that are no longer referenced
+    /// by active settings OR by any live desktop.ini in the supplied folders.
+    /// </summary>
+    public void CleanupOrphanedIcons(IEnumerable<string?> activeIconPaths, IEnumerable<string>? foldersToVerify = null)
     {
         try
         {
             var keep = new HashSet<string>(
                 activeIconPaths.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => Path.GetFullPath(p!)),
                 StringComparer.OrdinalIgnoreCase);
+
+            // Safety net: keep any .ico still referenced in desktop.ini of known/failed/backup folders!
+            var checkDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var b in _backupManager.GetAllEntries())
+            {
+                if (!string.IsNullOrWhiteSpace(b.FolderPath)) checkDirs.Add(b.FolderPath);
+            }
+            if (foldersToVerify is not null)
+            {
+                foreach (string d in foldersToVerify)
+                {
+                    if (!string.IsNullOrWhiteSpace(d)) checkDirs.Add(d);
+                }
+            }
+
+            foreach (string dir in checkDirs)
+            {
+                try
+                {
+                    string iniPath = Path.Combine(dir, "desktop.ini");
+                    if (!File.Exists(iniPath)) continue;
+                    string text = ReadDesktopIniText(iniPath);
+                    foreach (string line in text.Split('\n'))
+                    {
+                        string t = line.Trim();
+                        if (!t.StartsWith("IconResource=", StringComparison.OrdinalIgnoreCase)) continue;
+                        string val = t["IconResource=".Length..];
+                        int comma = val.LastIndexOf(',');
+                        if (comma > 0) val = val[..comma];
+                        val = val.Trim().Trim('"');
+                        if (!string.IsNullOrWhiteSpace(val) && val.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                        {
+                            try { keep.Add(Path.GetFullPath(val)); } catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
 
             string iconsDir = Path.GetFullPath(_configManager.IconsDirectory);
             if (!Directory.Exists(iconsDir)) return;

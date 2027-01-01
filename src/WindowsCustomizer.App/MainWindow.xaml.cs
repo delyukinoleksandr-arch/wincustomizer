@@ -282,6 +282,17 @@ public sealed partial class MainWindow : Window
         catch { }
     }
 
+    public void SyncServicesFromSettings()
+    {
+        ApplyThemePreference(_services.Settings.Theme);
+        ApplyBackdropPreference(_services.Settings.Backdrop);
+        ApplyLocalization();
+        ConfigureSpotlight(_services.Settings.EnableSpotlight, _services.Settings.SpotlightHotkey);
+        ConfigureLaunchpad(_services.Settings.EnableLaunchpad, _services.Settings.LaunchpadHotkey);
+        SetWidgetsEnabled(_services.Settings.EnableTaskbarWidgets);
+        SetWidgetsAlwaysOnTop(_services.Settings.WidgetsAlwaysOnTop);
+    }
+
     public void ShowBanner(string message, InfoBarSeverity severity = InfoBarSeverity.Success)
     {
         DispatcherQueue.TryEnqueue(() =>
@@ -291,6 +302,10 @@ public sealed partial class MainWindow : Window
             StatusBanner.IsOpen = true;
 
             _bannerTimer?.Stop();
+            // P2 FIX: Errors stay visible until the user explicitly dismisses them!
+            if (severity is InfoBarSeverity.Error or InfoBarSeverity.Warning)
+                return;
+
             _bannerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
             _bannerTimer.Tick += (_, _) =>
             {
@@ -345,14 +360,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnStatusNotification(object? sender, string message)
+    private void OnStatusNotification(object? sender, (string Message, AppServices.StatusSeverity Severity) args)
     {
-        var severity = message.Contains("error", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("fail", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("denied", StringComparison.OrdinalIgnoreCase)
-            ? InfoBarSeverity.Error
-            : InfoBarSeverity.Success;
-        ShowBanner(message, severity);
+        var severity = args.Severity switch
+        {
+            AppServices.StatusSeverity.Error => InfoBarSeverity.Error,
+            AppServices.StatusSeverity.Warning => InfoBarSeverity.Warning,
+            AppServices.StatusSeverity.Info => InfoBarSeverity.Informational,
+            _ => InfoBarSeverity.Success
+        };
+        ShowBanner(args.Message, severity);
     }
 
     private const int SW_HIDE = 0;

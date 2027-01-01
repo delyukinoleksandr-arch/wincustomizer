@@ -383,8 +383,8 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="CustomEmojiBox" PlaceholderText="Or type any emoji…" MaxLength="4" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="Use" CornerRadius="7" Padding="12,6" Click="OnApplyCustomEmojiTextClicked" />
+                                    <TextBox x:Name="CustomEmojiBox" PlaceholderText="Or type any emoji…" VerticalAlignment="Center" />
+                                    <Button x:Name="UseEmojiBtn" Grid.Column="1" Content="Use" CornerRadius="7" Padding="12,6" Click="OnApplyCustomEmojiTextClicked" />
                                 </Grid>
                             </StackPanel>
 
@@ -394,7 +394,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Button Content="Choose Photo (PNG, JPG, WEBP, ICO)…" HorizontalAlignment="Stretch" CornerRadius="8" Padding="10,7" Click="OnChooseCustomPhotoClicked" />
+                                    <Button x:Name="ChoosePhotoBtn" Content="Choose Photo (PNG, JPG, WEBP, ICO)…" HorizontalAlignment="Stretch" CornerRadius="8" Padding="10,7" Click="OnChooseCustomPhotoClicked" />
                                     <Button x:Name="ClearPhotoBtn" Grid.Column="1" Content="Clear" CornerRadius="8" Padding="10,7" Visibility="Collapsed" Click="OnClearCustomPhotoClicked" />
                                 </Grid>
                                 <TextBlock x:Name="CustomPhotoLabel" Text="No photo selected" FontSize="11.5" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" />
@@ -410,36 +410,36 @@
                             IsExpanded="False">
                             <StackPanel Spacing="8" Padding="0,8,0,0">
                                 <Grid>
-                                    <TextBlock Text="Translucency" FontSize="12" />
+                                    <TextBlock x:Name="OptTranslucencyLabel" Text="Translucency" FontSize="12" />
                                     <TextBlock x:Name="TranslucencyVal" Text="74%" FontSize="11.5" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
                                 <Slider x:Name="TranslucencySlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
 
                                 <Grid>
-                                    <TextBlock Text="Refraction" FontSize="12" />
+                                    <TextBlock x:Name="OptRefractionLabel" Text="Refraction" FontSize="12" />
                                     <TextBlock x:Name="RefractionVal" Text="82%" FontSize="11.5" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
                                 <Slider x:Name="RefractionSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
 
                                 <Grid>
-                                    <TextBlock Text="Specular Rim" FontSize="12" />
+                                    <TextBlock x:Name="OptSpecularLabel" Text="Specular Rim" FontSize="12" />
                                     <TextBlock x:Name="SpecularVal" Text="94%" FontSize="11.5" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
                                 <Slider x:Name="SpecularSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
 
                                 <Grid>
-                                    <TextBlock Text="Frost Blur" FontSize="12" />
+                                    <TextBlock x:Name="OptFrostLabel" Text="Frost Blur" FontSize="12" />
                                     <TextBlock x:Name="FrostVal" Text="18%" FontSize="11.5" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
                                 <Slider x:Name="FrostSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
 
                                 <Grid>
-                                    <TextBlock Text="Dispersion" FontSize="12" />
+                                    <TextBlock x:Name="OptAberrationLabel" Text="Dispersion" FontSize="12" />
                                     <TextBlock x:Name="AberrationVal" Text="48%" FontSize="11.5" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
                                 <Slider x:Name="AberrationSlider" Minimum="0" Maximum="100" Margin="0,-6,0,0" />
 
-                                <Button Content="Reset Optics" FontSize="11.5" Padding="10,4" CornerRadius="6" HorizontalAlignment="Right" Click="OnResetOpticsClicked" />
+                                <Button x:Name="ResetOpticsBtn" Content="Reset Optics" FontSize="11.5" Padding="10,4" CornerRadius="6" HorizontalAlignment="Right" Click="OnResetOpticsClicked" />
                             </StackPanel>
                         </Expander>
 
