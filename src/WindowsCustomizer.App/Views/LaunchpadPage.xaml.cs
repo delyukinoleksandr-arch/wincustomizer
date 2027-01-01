@@ -28,6 +28,17 @@ public sealed partial class LaunchpadPage : Page
             var s = App.Services.Settings;
             EnableLaunchpadToggle.IsOn = s.EnableLaunchpad;
             DesktopToggle.IsOn = s.LaunchpadShowDesktopShortcuts;
+            StoreToggle.IsOn = s.LaunchpadIncludeStoreApps;
+            foreach (var it in SortCombo.Items.OfType<ComboBoxItem>())
+            {
+                if (string.Equals(it.Tag as string, s.LaunchpadSortMode, StringComparison.OrdinalIgnoreCase))
+                {
+                    SortCombo.SelectedItem = it;
+                    break;
+                }
+            }
+            if (SortCombo.SelectedItem is null) SortCombo.SelectedIndex = 0;
+            UpdateUnhideButton();
 
             string hk = s.LaunchpadHotkey ?? "Ctrl+Shift+L";
             foreach (var item in HotkeyCombo.Items.OfType<ComboBoxItem>())
@@ -60,6 +71,10 @@ public sealed partial class LaunchpadPage : Page
         ResetLayoutBtn.Content = Localizer.T("lp_reset_layout");
         LpDesktopTitle.Text = Localizer.T("lp_desktop_title");
         LpDesktopDesc.Text = Localizer.T("lp_desktop_desc");
+        LpStoreTitle.Text = Localizer.T("lp_store_title");
+        LpStoreDesc.Text = Localizer.T("lp_store_desc");
+        LpSortTitle.Text = Localizer.T("lp_sort_title");
+        UpdateUnhideButton();
         LpColsTitle.Text = Localizer.T("lp_cols_title");
         LpColsDesc.Text = Localizer.T("lp_cols_desc");
         LpRowsTitle.Text = Localizer.T("lp_rows_title");
@@ -129,15 +144,35 @@ public sealed partial class LaunchpadPage : Page
         App.Services.SaveSettingsQuiet();
     }
 
+    private void UpdateUnhideButton()
+    {
+        int cnt = App.Services.Settings.LaunchpadHiddenIds.Count;
+        UnhideAllBtn.Content = Localizer.T("lp_unhide_all", cnt);
+        UnhideAllBtn.Visibility = cnt > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnUnhideAllClicked(object sender, RoutedEventArgs e)
+    {
+        App.Services.Settings.LaunchpadHiddenIds.Clear();
+        App.Services.SaveSettingsQuiet();
+        UpdateUnhideButton();
+        App.MainWindowInstance?.ReloadLaunchpadLayoutSettings();
+        App.Services.RaiseStatus(Localizer.T("lp_unhide_done"));
+    }
+
     private void OnOptionChanged(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
         App.Services.Settings.LaunchpadShowDesktopShortcuts = DesktopToggle.IsOn;
+        App.Services.Settings.LaunchpadIncludeStoreApps = StoreToggle.IsOn;
+        if (SortCombo.SelectedItem is ComboBoxItem sci && sci.Tag is string sm)
+            App.Services.Settings.LaunchpadSortMode = sm;
         if (ColsCombo.SelectedItem is ComboBoxItem cci && int.TryParse(cci.Tag as string, out int cols))
             App.Services.Settings.LaunchpadColumns = cols;
         if (RowsCombo.SelectedItem is ComboBoxItem rci && int.TryParse(rci.Tag as string, out int rows))
             App.Services.Settings.LaunchpadRows = rows;
         App.Services.SaveSettingsQuiet();
+        App.MainWindowInstance?.ReloadLaunchpadLayoutSettings();
     }
 
     private void OnOpenClicked(object sender, RoutedEventArgs e) =>

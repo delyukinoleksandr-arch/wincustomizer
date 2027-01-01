@@ -38,7 +38,7 @@
                     VerticalAlignment="Center">
                     <TextBlock
                         x:Name="TitleVersionText"
-                        Text="v1.1.0"
+                        Text="v1.2.0"
                         FontSize="10"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Border>
@@ -118,21 +118,30 @@
                     </StackPanel>
                 </NavigationViewItem>
 
-                <NavigationViewItem Tag="widgets">
-                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                        <Border Width="22" Height="22" CornerRadius="6" Background="#0EA5E9">
-                            <FontIcon Glyph="&#xF246;" FontSize="11.5" Foreground="White" />
-                        </Border>
-                        <TextBlock x:Name="NavWidgetsText" Text="Taskbar Widgets" FontSize="13.5" VerticalAlignment="Center" />
-                    </StackPanel>
-                </NavigationViewItem>
-
                 <NavigationViewItem Tag="launchpad">
                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                         <Border Width="22" Height="22" CornerRadius="6" Background="#EC4899">
                             <FontIcon Glyph="&#xF0E2;" FontSize="11.5" Foreground="White" />
                         </Border>
                         <TextBlock x:Name="NavLaunchpadText" Text="Launchpad" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="trackpad">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#14B8A6">
+                            <FontIcon Glyph="&#xE962;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavTrackpadText" Text="Trackpad" FontSize="13.5" VerticalAlignment="Center" />
+                    </StackPanel>
+                </NavigationViewItem>
+
+                <NavigationViewItem Tag="macos">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="#F59E0B">
+                            <FontIcon Glyph="&#xE706;" FontSize="11.5" Foreground="White" />
+                        </Border>
+                        <TextBlock x:Name="NavMacExtrasText" Text="macOS Extras" FontSize="13.5" VerticalAlignment="Center" />
                     </StackPanel>
                 </NavigationViewItem>
             </NavigationView.MenuItems>

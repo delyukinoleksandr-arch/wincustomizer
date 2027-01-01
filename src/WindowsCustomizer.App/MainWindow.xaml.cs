@@ -8,13 +8,14 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
+using WindowsCustomizer.App.Features;
 using WindowsCustomizer.App.Launchpad;
 using WindowsCustomizer.App.Views;
-using WindowsCustomizer.App.Widgets;
 using WindowsCustomizer.Core.Launchpad;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Spotlight;
+using WindowsCustomizer.Core.Trackpad;
 using WinRT.Interop;
 
 namespace WindowsCustomizer.App;
@@ -26,9 +27,13 @@ public sealed partial class MainWindow : Window
     private readonly IntPtr _hwnd;
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
     private readonly LaunchpadHotkeyService _launchpadHotkey = new();
+    private readonly TrackpadGestureService _trackpadGestures = new();
     private NativeGlassSpotlight? _spotlightWindow;
     private NativeLaunchpadWindow? _launchpadWindow;
-    private WidgetManagerService? _widgetManager;
+    private NativeEdgeLightOverlay? _edgeLight;
+    private NativePrivacyIndicator? _privacyIndicator;
+    private NativeQuickLookWindow? _quickLook;
+    private DispatcherTimer? _privacyTimer;
     private DispatcherTimer? _bannerTimer;
 
     public MainWindow(AppServices services)
@@ -68,14 +73,15 @@ public sealed partial class MainWindow : Window
             ConfigureSpotlight(true, _services.Settings.SpotlightHotkey);
         }
 
-        _widgetManager = new WidgetManagerService(_services, DispatcherQueue);
-        _widgetManager.Initialize();
+        _trackpadGestures.GestureDetected += (_, g) => DispatcherQueue.TryEnqueue(() => HandleTrackpadGesture(g));
 
         _launchpadHotkey.HotkeyPressed += (_, _) => DispatcherQueue.TryEnqueue(ToggleLaunchpad);
         if (_services.Settings.EnableLaunchpad)
         {
             ConfigureLaunchpad(true, _services.Settings.LaunchpadHotkey);
         }
+
+        RefreshMacFeaturesState();
 
         // Default to Home page
         NavView.SelectedItem = NavView.MenuItems[0];
@@ -111,14 +117,134 @@ public sealed partial class MainWindow : Window
 
     public void CleanupSpotlightOnExit()
     {
+        _privacyTimer?.Stop();
+        _privacyTimer = null;
         _spotlightHotkey.Dispose();
         _spotlightWindow?.Dispose();
         _spotlightWindow = null;
         _launchpadHotkey.Dispose();
         _launchpadWindow?.Dispose();
         _launchpadWindow = null;
-        _widgetManager?.Dispose();
-        _widgetManager = null;
+        _trackpadGestures.Dispose();
+        _edgeLight?.Dispose();
+        _edgeLight = null;
+        _privacyIndicator?.Dispose();
+        _privacyIndicator = null;
+        _quickLook?.Dispose();
+        _quickLook = null;
+    }
+
+    public bool RefreshMacFeaturesState()
+    {
+        var s = _services.Settings;
+
+        // 1. Trackpad HID Gesture Engine
+        bool tpOk = true;
+        if (s.EnableTrackpadGestures) tpOk = _trackpadGestures.Start();
+        else _trackpadGestures.Stop();
+
+        // 2. Quick Look (Spacebar preview)
+        if (s.EnableQuickLook)
+        {
+            _quickLook ??= new NativeQuickLookWindow();
+            _quickLook.SetEnabled(true);
+        }
+        else if (_quickLook is not null)
+        {
+            _quickLook.SetEnabled(false);
+        }
+
+        // 3. Privacy Indicators & Edge Light Auto-Camera polling (0% CPU when both off!)
+        bool needMonitor = s.EnablePrivacyIndicators || s.EdgeLightAutoOnCamera;
+        if (needMonitor)
+        {
+            if (s.EnablePrivacyIndicators) _privacyIndicator ??= new NativePrivacyIndicator();
+            if (_privacyTimer is null)
+            {
+                _privacyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+                _privacyTimer.Tick += (_, _) => PollPrivacyAndEdgeLight();
+                _privacyTimer.Start();
+            }
+            PollPrivacyAndEdgeLight();
+        }
+        else
+        {
+            _privacyTimer?.Stop();
+            _privacyTimer = null;
+            _privacyIndicator?.UpdateStatus(WindowsCustomizer.Core.Privacy.PrivacyStatus.Empty, false);
+        }
+
+        // 4. Manual Edge Light
+        if (s.EnableEdgeLight)
+        {
+            _edgeLight ??= new NativeEdgeLightOverlay(_services);
+            _edgeLight.UpdateState(true);
+        }
+        else if (!s.EdgeLightAutoOnCamera && _edgeLight is not null)
+        {
+            _edgeLight.UpdateState(false);
+        }
+
+        return tpOk;
+    }
+
+    public void RefreshEdgeLightVisuals()
+    {
+        _edgeLight?.RefreshVisualParameters();
+    }
+
+    private void PollPrivacyAndEdgeLight()
+    {
+        try
+        {
+            var s = _services.Settings;
+            var status = _services.PrivacyMonitor.Sample();
+
+            if (s.EnablePrivacyIndicators)
+            {
+                _privacyIndicator ??= new NativePrivacyIndicator();
+                _privacyIndicator.UpdateStatus(status, true);
+            }
+            else
+            {
+                _privacyIndicator?.UpdateStatus(status, false);
+            }
+
+            bool wantEdge = s.EnableEdgeLight || (s.EdgeLightAutoOnCamera && status.CameraActive);
+            if (wantEdge)
+            {
+                _edgeLight ??= new NativeEdgeLightOverlay(_services);
+                _edgeLight.UpdateState(true);
+            }
+            else if (_edgeLight is not null)
+            {
+                _edgeLight.UpdateState(false);
+            }
+        }
+        catch { }
+    }
+
+    private void HandleTrackpadGesture(string gesture)
+    {
+        var s = _services.Settings;
+        string action = gesture switch
+        {
+            "SwipeUp" => s.TrackpadSwipeUpAction,
+            "SwipeDown" => s.TrackpadSwipeDownAction,
+            "SwipeLeft" or "SwipeRight" => s.TrackpadSwipeHorizontalAction,
+            "PinchLaunchpad" => s.TrackpadPinchAction,
+            _ => "None"
+        };
+
+        if (action == "None") return;
+        if (action == "Launchpad") { ToggleLaunchpad(); return; }
+        if (action == "Spotlight") { ToggleSpotlight(); return; }
+        if (action == "SwitchDesktop")
+        {
+            TrackpadManager.ExecuteGestureAction(gesture == "SwipeLeft" ? "SwitchDesktopRight" : "SwitchDesktopLeft");
+            return;
+        }
+        TrackpadManager.ExecuteGestureAction(action);
     }
 
     public bool ConfigureLaunchpad(bool enabled, string hotkey)
@@ -152,11 +278,10 @@ public sealed partial class MainWindow : Window
         else new LaunchpadLayoutStore(_services.ConfigManager.DataDirectory).ResetLayout();
     }
 
-    public void SetWidgetsEnabled(bool enabled) => _widgetManager?.SetEnabled(enabled);
-    public void SetWidgetsAlwaysOnTop(bool topMost) => _widgetManager?.UpdateAlwaysOnTop(topMost);
-    public void RebuildWidgetsAndSave() => _widgetManager?.SaveAndRebuild();
-    public void UpdateWidgetInPlace(string id) => _widgetManager?.UpdateWidgetInPlace(id);
-    public void RedrawWidget(string id) => _widgetManager?.RedrawWidget(id);
+    public void ReloadLaunchpadLayoutSettings()
+    {
+        _launchpadWindow?.ReloadLayoutSettings();
+    }
 
     private void OnLanguageChanged(object? sender, string lang) =>
         DispatcherQueue.TryEnqueue(ApplyLocalization);
@@ -169,8 +294,9 @@ public sealed partial class MainWindow : Window
         NavAppearanceText.Text = Localizer.T("nav_appearance");
         NavFontsText.Text = Localizer.T("nav_fonts");
         NavSpotlightText.Text = Localizer.T("nav_spotlight");
-        NavWidgetsText.Text = Localizer.T("nav_widgets");
         NavLaunchpadText.Text = Localizer.T("nav_launchpad");
+        NavTrackpadText.Text = Localizer.T("nav_trackpad");
+        NavMacExtrasText.Text = Localizer.T("nav_macos");
         NavUpdatesText.Text = Localizer.T("nav_updates");
         NavSettingsText.Text = Localizer.T("nav_settings");
     }
@@ -188,8 +314,9 @@ public sealed partial class MainWindow : Window
             "appearance" => typeof(AppearancePage),
             "fonts" => typeof(FontsPage),
             "spotlight" => typeof(SpotlightPage),
-            "widgets" => typeof(WidgetsPage),
             "launchpad" => typeof(LaunchpadPage),
+            "trackpad" => typeof(TrackpadPage),
+            "macos" => typeof(MacFeaturesPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)
@@ -289,8 +416,7 @@ public sealed partial class MainWindow : Window
         ApplyLocalization();
         ConfigureSpotlight(_services.Settings.EnableSpotlight, _services.Settings.SpotlightHotkey);
         ConfigureLaunchpad(_services.Settings.EnableLaunchpad, _services.Settings.LaunchpadHotkey);
-        SetWidgetsEnabled(_services.Settings.EnableTaskbarWidgets);
-        SetWidgetsAlwaysOnTop(_services.Settings.WidgetsAlwaysOnTop);
+        RefreshMacFeaturesState();
     }
 
     public void ShowBanner(string message, InfoBarSeverity severity = InfoBarSeverity.Success)

@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.TrackpadPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="TpTitleText" Text="Trackpad" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="TpSubtitleText" Text="macOS-style Precision Touchpad gestures and settings — real HID multitouch recognition for Mission Control, Spaces, Show Desktop, and Launchpad." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <!-- Hardware Status Banner -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="16,12">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon x:Name="TpStatusIcon" Glyph="&#xE73E;" FontSize="15" Foreground="#10B981" />
+                    <TextBlock x:Name="TpStatusText" Text="Checking Precision Touchpad…" FontSize="13" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- macOS Multi-Finger Gesture Engine -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="TpEnableTitle" Text="Enable macOS Gesture Engine" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="TpEnableDesc" Text="Reads live Precision Touchpad contacts via Raw Input HID (UsagePage 0x0D / Usage 0x05) for 3- and 4-finger gestures." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EnableGesturesToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="On" OffContent="Off" Toggled="OnEnableGesturesToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TpSwipeUpLabel" Text="3-Finger Swipe Up" FontSize="13.5" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SwipeUpCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                            <ComboBoxItem Content="Task View (Mission Control)" Tag="TaskView" />
+                            <ComboBoxItem Content="Launchpad" Tag="Launchpad" />
+                            <ComboBoxItem Content="Spotlight" Tag="Spotlight" />
+                            <ComboBoxItem Content="Show Desktop" Tag="ShowDesktop" />
+                            <ComboBoxItem Content="Disabled" Tag="None" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TpSwipeDownLabel" Text="3-Finger Swipe Down" FontSize="13.5" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SwipeDownCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                            <ComboBoxItem Content="Show Desktop" Tag="ShowDesktop" />
+                            <ComboBoxItem Content="Minimize All" Tag="MinimizeAll" />
+                            <ComboBoxItem Content="Task View (Mission Control)" Tag="TaskView" />
+                            <ComboBoxItem Content="Disabled" Tag="None" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TpSwipeHLabel" Text="3-Finger Swipe Left / Right" FontSize="13.5" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SwipeHCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                            <ComboBoxItem Content="Switch Desktops (Spaces)" Tag="SwitchDesktop" />
+                            <ComboBoxItem Content="Switch Windows (Alt+Tab)" Tag="AltTab" />
+                            <ComboBoxItem Content="Disabled" Tag="None" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,12" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TpPinchLabel" Text="4-Finger Gesture" FontSize="13.5" VerticalAlignment="Center" />
+                        <ComboBox x:Name="PinchCombo" Grid.Column="1" Width="190" SelectionChanged="OnGestureActionChanged">
+                            <ComboBoxItem Content="Open Launchpad" Tag="Launchpad" />
+                            <ComboBoxItem Content="Open Spotlight" Tag="Spotlight" />
+                            <ComboBoxItem Content="Show Desktop" Tag="ShowDesktop" />
+                            <ComboBoxItem Content="Disabled" Tag="None" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Native Windows Precision Touchpad Settings -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="TpNativeHeader" Text="Precision Touchpad Preferences" FontSize="13.5" FontWeight="SemiBold" Margin="4,0,0,0" />
+                <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                    <StackPanel>
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="1">
+                                <TextBlock x:Name="TpNaturalTitle" Text="Natural Scrolling (macOS Direction)" FontSize="13.5" FontWeight="Medium" />
+                                <TextBlock x:Name="TpNaturalDesc" Text="Scroll content moves in the direction of your fingers." FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="NaturalScrollToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TpTapTitle" Text="Tap to Click" FontSize="13.5" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="TapClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TpRightTitle" Text="Two-Finger Secondary Click" FontSize="13.5" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="RightClickToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                        </Grid>
+
+                        <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                        <Grid Padding="20,12" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TpZoomTitle" Text="Pinch to Zoom" FontSize="13.5" VerticalAlignment="Center" />
+                            <ToggleSwitch x:Name="PinchZoomToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnNativePtpToggled" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <TextBlock
+                Text="Note: On Windows 11, native Touchpad Preferences update immediately or after signing out/in. If your laptop has no Precision Touchpad driver, only compatible gestures are available."
+                FontSize="11.5"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

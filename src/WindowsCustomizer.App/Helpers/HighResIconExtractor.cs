@@ -13,6 +13,13 @@ public static class HighResIconExtractor
     private static readonly Guid IID_IShellItemImageFactory = new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
     private static readonly Dictionary<string, RawImage?> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object CacheLock = new();
+    private static string? _diskCacheDir;
+
+    public static void SetDiskCacheDirectory(string dir)
+    {
+        _diskCacheDir = dir;
+        try { Directory.CreateDirectory(dir); } catch { }
+    }
 
     public static RawImage? GetIcon(string path, int size = 128)
     {
@@ -23,19 +30,78 @@ public static class HighResIconExtractor
             if (Cache.TryGetValue(key, out var cached)) return cached;
         }
 
-        RawImage? img = ExtractViaFactory(path, size) ?? ShellIconExtractor.GetIcon(path);
+        // Fast persistent disk cache lookup (makes Launchpad reopen instant on potato PCs!)
+        RawImage? img = TryReadDiskCache(key);
+        if (img is null)
+        {
+            img = ExtractViaFactory(path, size) ?? (path.StartsWith("shell:", StringComparison.OrdinalIgnoreCase) ? null : ShellIconExtractor.GetIcon(path));
+            if (img is not null) WriteDiskCache(key, img);
+        }
 
         lock (CacheLock)
         {
-            if (Cache.Count > 240) Cache.Clear();
+            if (Cache.Count > 320) Cache.Clear();
             Cache[key] = img;
         }
         return img;
     }
 
-    public static void ClearCache()
+    public static void ClearCache(bool clearDisk = false)
     {
         lock (CacheLock) Cache.Clear();
+        if (clearDisk && !string.IsNullOrWhiteSpace(_diskCacheDir) && Directory.Exists(_diskCacheDir))
+        {
+            try
+            {
+                foreach (string f in Directory.EnumerateFiles(_diskCacheDir, "*.bgra"))
+                {
+                    try { File.Delete(f); } catch { }
+                }
+            }
+            catch { }
+        }
+    }
+
+    private static string? GetCacheFile(string key)
+    {
+        if (string.IsNullOrWhiteSpace(_diskCacheDir)) return null;
+        uint hash = 2166136261u;
+        foreach (char c in key.ToLowerInvariant()) { hash ^= c; hash *= 16777619u; }
+        return Path.Combine(_diskCacheDir, $"{hash:x8}.bgra");
+    }
+
+    private static RawImage? TryReadDiskCache(string key)
+    {
+        try
+        {
+            string? f = GetCacheFile(key);
+            if (f is null || !File.Exists(f)) return null;
+            byte[] all = File.ReadAllBytes(f);
+            if (all.Length < 8) return null;
+            int w = BitConverter.ToInt32(all, 0);
+            int h = BitConverter.ToInt32(all, 4);
+            if (w <= 0 || h <= 0 || all.Length != 8 + w * h * 4) return null;
+            byte[] px = new byte[w * h * 4];
+            Buffer.BlockCopy(all, 8, px, 0, px.Length);
+            return new RawImage(w, h, px);
+        }
+        catch { return null; }
+    }
+
+    private static void WriteDiskCache(string key, RawImage img)
+    {
+        try
+        {
+            string? f = GetCacheFile(key);
+            if (f is null) return;
+            Directory.CreateDirectory(_diskCacheDir!);
+            byte[] all = new byte[8 + img.Bgra.Length];
+            BitConverter.GetBytes(img.Width).CopyTo(all, 0);
+            BitConverter.GetBytes(img.Height).CopyTo(all, 4);
+            Buffer.BlockCopy(img.Bgra, 0, all, 8, img.Bgra.Length);
+            File.WriteAllBytes(f, all);
+        }
+        catch { }
     }
 
     private static RawImage? ExtractViaFactory(string path, int size)

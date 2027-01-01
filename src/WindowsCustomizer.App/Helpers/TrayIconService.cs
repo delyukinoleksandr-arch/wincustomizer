@@ -31,7 +31,7 @@ public sealed class TrayIconService : IDisposable
 
     private const uint CMD_OPEN = 1001;
     private const uint CMD_SPOTLIGHT = 1004;
-    private const uint CMD_WIDGETS = 1005;
+    private const uint CMD_EDGE_LIGHT = 1005;
     private const uint CMD_LAUNCHPAD = 1006;
     private const uint CMD_TOGGLE_SYNC = 1002;
     private const uint CMD_EXIT = 1003;
@@ -151,8 +151,8 @@ public sealed class TrayIconService : IDisposable
             {
                 AppendMenu(menu, MF_STRING, CMD_SPOTLIGHT, $"Spotlight ({_services.Settings.SpotlightHotkey})");
             }
-            uint widFlags = MF_STRING | (_services.Settings.EnableTaskbarWidgets ? MF_CHECKED : 0u);
-            AppendMenu(menu, widFlags, CMD_WIDGETS, "Taskbar Widgets");
+            uint edgeFlags = MF_STRING | (_services.Settings.EnableEdgeLight ? MF_CHECKED : 0u);
+            AppendMenu(menu, edgeFlags, CMD_EDGE_LIGHT, "Edge Light");
             if (_services.Settings.EnableLaunchpad)
             {
                 AppendMenu(menu, MF_STRING, CMD_LAUNCHPAD, $"Launchpad ({_services.Settings.LaunchpadHotkey})");
@@ -184,9 +184,13 @@ public sealed class TrayIconService : IDisposable
             case CMD_SPOTLIGHT:
                 App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => App.MainWindowInstance?.ShowSpotlightNow());
                 break;
-            case CMD_WIDGETS:
+            case CMD_EDGE_LIGHT:
                 App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
-                    App.MainWindowInstance?.SetWidgetsEnabled(!_services.Settings.EnableTaskbarWidgets));
+                {
+                    _services.Settings.EnableEdgeLight = !_services.Settings.EnableEdgeLight;
+                    _services.SaveSettingsQuiet();
+                    App.MainWindowInstance?.RefreshMacFeaturesState();
+                });
                 break;
             case CMD_LAUNCHPAD:
                 App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() => App.MainWindowInstance?.ShowLaunchpadNow());

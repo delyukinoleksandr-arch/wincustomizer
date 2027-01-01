@@ -383,7 +383,58 @@ public static class Localizer
             ["dlg_reset_wid_body"] = "All manually dragged widgets will snap back to their default taskbar positions.",
             ["fonts_not_installed"] = "(not installed)",
             ["fonts_missing_error"] = "Selected font \"{0}\" is not installed on this PC.",
-            ["hotkey_not_registered"] = "Hotkey {0} is already used by another app."
+            ["hotkey_not_registered"] = "Hotkey {0} is already used by another app.",
+
+            // v1.2.0: Trackpad, macOS Extras (Edge Light, Privacy, Quick Look, Cursor, Perf), Launchpad v2
+            ["nav_trackpad"] = "Trackpad",
+            ["nav_macos"] = "macOS Extras",
+            ["lp_hide_app"] = "Hide from Launchpad",
+            ["lp_store_title"] = "Include Microsoft Store Apps",
+            ["lp_store_desc"] = "Includes UWP / MSIX apps from shell:AppsFolder alongside Win32 apps.",
+            ["lp_sort_title"] = "Sort Order",
+            ["lp_unhide_all"] = "Unhide All ({0})",
+            ["lp_unhide_done"] = "All hidden apps are visible again.",
+
+            ["tp_title"] = "Trackpad",
+            ["tp_subtitle"] = "macOS-style Precision Touchpad gestures and settings — real HID multitouch recognition for Mission Control, Spaces, Show Desktop, and Launchpad.",
+            ["tp_detected"] = "Windows Precision Touchpad detected — ready for gestures.",
+            ["tp_not_detected"] = "No Precision Touchpad detected — plug in or use a compatible laptop trackpad.",
+            ["tp_enable"] = "Enable macOS Gesture Engine",
+            ["tp_enable_desc"] = "Reads live Precision Touchpad contacts via Raw Input HID (UsagePage 0x0D / Usage 0x05) for 3- and 4-finger gestures.",
+            ["tp_native_header"] = "Precision Touchpad Preferences",
+            ["tp_natural"] = "Natural Scrolling (macOS Direction)",
+            ["tp_tap"] = "Tap to Click",
+            ["tp_right"] = "Two-Finger Secondary Click",
+            ["tp_zoom"] = "Pinch to Zoom",
+
+            ["mac_title"] = "macOS Extras",
+            ["mac_subtitle"] = "Privacy Indicators, Tahoe Edge Light, Quick Look preview, macOS Cursor, and Potato-PC performance mode — every feature can be toggled independently.",
+            ["edge_title"] = "Edge Light (macOS Tahoe)",
+            ["edge_desc"] = "Virtual ring light around screen edges for video calls with smooth fade & cursor recession.",
+            ["edge_auto"] = "Auto-Enable on Video Call",
+            ["edge_auto_desc"] = "Turns Edge Light on automatically when any app activates your webcam.",
+            ["edge_recess"] = "Cursor Recession",
+            ["edge_recess_desc"] = "Smoothly fades light back around your mouse pointer near screen edges.",
+            ["edge_brightness"] = "Brightness",
+            ["edge_width"] = "Light Width",
+            ["edge_temp"] = "Color Temperature (Warm ↔ Cool)",
+            ["priv_title"] = "Privacy Indicators (Mic & Camera)",
+            ["priv_desc"] = "Real-time orange (mic) and green (camera) indicator in the top-right corner. Click to see active apps.",
+            ["priv_idle"] = "Idle — no apps are currently using your mic or camera.",
+            ["priv_popup_title"] = "Active Privacy Access",
+            ["priv_cam"] = "Camera",
+            ["priv_mic"] = "Mic",
+            ["priv_cam_mic"] = "Cam + Mic",
+            ["priv_open_settings"] = "Open Privacy Settings",
+            ["ql_title"] = "Quick Look (Spacebar Preview)",
+            ["ql_desc"] = "Select any file or folder in Explorer or on Desktop and press Space to preview instantly without opening an app.",
+            ["ql_open"] = "Open",
+            ["ql_folder"] = "Folder",
+            ["ql_empty_folder"] = "This folder is empty",
+            ["cur_title"] = "macOS Cursor Theme",
+            ["cur_desc"] = "Crisp vector-generated black arrow with white outline (zero downloads, auto backup & instant restore).",
+            ["perf_title"] = "Performance Mode",
+            ["perf_desc"] = "Auto-tunes blur resolution & animation cost so Windows Customizer runs smoothly even on low-end laptops."
         },
 
         ["uk-UA"] = new()
@@ -694,7 +745,57 @@ public static class Localizer
             ["dlg_reset_wid_body"] = "Усі перетягнуті віджети повернуться на стандартні позиції панелі задач.",
             ["fonts_not_installed"] = "(не встановлено)",
             ["fonts_missing_error"] = "Шрифт «{0}» не встановлено на цьому ПК.",
-            ["hotkey_not_registered"] = "Комбінація {0} уже зайнята іншою програмою."
+            ["hotkey_not_registered"] = "Комбінація {0} уже зайнята іншою програмою.",
+
+            ["nav_trackpad"] = "Трекпад",
+            ["nav_macos"] = "Фішки macOS",
+            ["lp_hide_app"] = "Приховати з Launchpad",
+            ["lp_store_title"] = "Програми Microsoft Store",
+            ["lp_store_desc"] = "Додає UWP / MSIX-додатки із shell:AppsFolder разом із Win32-програмами.",
+            ["lp_sort_title"] = "Сортування",
+            ["lp_unhide_all"] = "Показати приховані ({0})",
+            ["lp_unhide_done"] = "Усі приховані програми знову видно.",
+
+            ["tp_title"] = "Трекпад",
+            ["tp_subtitle"] = "Жести та налаштування Windows Precision Touchpad у стилі macOS — справжнє розпізнавання HID-дотиків для Mission Control, робочих столів і Launchpad.",
+            ["tp_detected"] = "Windows Precision Touchpad знайдено — готово до роботи.",
+            ["tp_not_detected"] = "Precision Touchpad не виявлено — підключи або скористайся сумісним ноутбуком.",
+            ["tp_enable"] = "Увімкнути систему жестів macOS",
+            ["tp_enable_desc"] = "Читає живі дотики Precision Touchpad через Raw Input HID (UsagePage 0x0D / Usage 0x05) для жестів 3 і 4 пальцями.",
+            ["tp_native_header"] = "Параметри Precision Touchpad",
+            ["tp_natural"] = "Природна прокрутка (як на macOS)",
+            ["tp_tap"] = "Дотик для кліку",
+            ["tp_right"] = "Клік двома пальцями (ПКМ)",
+            ["tp_zoom"] = "Зведення для масштабування",
+
+            ["mac_title"] = "Фішки macOS",
+            ["mac_subtitle"] = "Індикатори приватності, підсвітка Edge Light, Quick Look, курсор macOS і режим продуктивності — кожна функція вмикається окремо.",
+            ["edge_title"] = "Edge Light (macOS Tahoe)",
+            ["edge_desc"] = "Віртуальна кільцева підсвітка по краях екрана для відеодзвінків із плавним згасанням і відступанням навколо курсора.",
+            ["edge_auto"] = "Автоввімкнення під час відеодзвінка",
+            ["edge_auto_desc"] = "Сам вмикає Edge Light, коли будь-яка програма активує вебкамеру.",
+            ["edge_recess"] = "Відступання навколо курсора",
+            ["edge_recess_desc"] = "Плавно приглушує світло біля курсора, щоб усе на краях екрана залишалося читабельним.",
+            ["edge_brightness"] = "Яскравість",
+            ["edge_width"] = "Ширина підсвітки",
+            ["edge_temp"] = "Температура кольору (теплий ↔ холодний)",
+            ["priv_title"] = "Індикатори приватності (мікрофон і камера)",
+            ["priv_desc"] = "Помаранчева (мікрофон) і зелена (камера) крапка у правому верхньому куті. Натисни, щоб побачити активні програми.",
+            ["priv_idle"] = "Спокій — зараз жодна програма не використовує мікрофон або камеру.",
+            ["priv_popup_title"] = "Активний доступ",
+            ["priv_cam"] = "Камера",
+            ["priv_mic"] = "Мікрофон",
+            ["priv_cam_mic"] = "Камера + Мікр.",
+            ["priv_open_settings"] = "Параметри приватності",
+            ["ql_title"] = "Quick Look (перегляд по Пробілу)",
+            ["ql_desc"] = "Виділи файл або папку у Провіднику чи на робочому столі й натисни Space для миттєвого перегляду без запуску програми.",
+            ["ql_open"] = "Відкрити",
+            ["ql_folder"] = "Папка",
+            ["ql_empty_folder"] = "Ця папка порожня",
+            ["cur_title"] = "Курсор macOS",
+            ["cur_desc"] = "Чіткий векторний чорний курсор із білим контуром (без завантажень, з автоматичним бекапом і відновленням).",
+            ["perf_title"] = "Режим продуктивності",
+            ["perf_desc"] = "Підбирає роздільність розмиття й анімацій, щоб застосунок працював швидко навіть на слабких ноутбуках."
         },
 
         ["de-DE"] = new()
@@ -818,8 +919,9 @@ public static class Localizer
             ["act_terminal"] = "Windows Terminal",
             ["act_empty_bin"] = "Empty Recycle Bin",
             ["act_lock"] = "Lock PC",
-            ["nav_widgets"] = "Taskbar-Widgets",
-            ["nav_launchpad"] = "Launchpad"
+            ["nav_launchpad"] = "Launchpad",
+            ["nav_trackpad"] = "Trackpad",
+            ["nav_macos"] = "macOS-Extras"
         },
 
         ["es-ES"] = new()
@@ -901,8 +1003,9 @@ public static class Localizer
             ["ctx_color"] = "Color",
             ["ctx_style"] = "Estilo",
             ["ctx_symbol"] = "Símbolo",
-            ["nav_widgets"] = "Widgets",
-            ["nav_launchpad"] = "Launchpad"
+            ["nav_launchpad"] = "Launchpad",
+            ["nav_trackpad"] = "Trackpad",
+            ["nav_macos"] = "Extras macOS"
         },
 
         ["pl-PL"] = new()
@@ -984,8 +1087,9 @@ public static class Localizer
             ["ctx_color"] = "Kolor",
             ["ctx_style"] = "Styl",
             ["ctx_symbol"] = "Symbol",
-            ["nav_widgets"] = "Widżety",
-            ["nav_launchpad"] = "Launchpad"
+            ["nav_launchpad"] = "Launchpad",
+            ["nav_trackpad"] = "Gładzik",
+            ["nav_macos"] = "Dodatki macOS"
         }
     };
 }

@@ -52,6 +52,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" Padding="20,14">
                         <Button x:Name="OpenLaunchpadBtn" Content="Open Launchpad" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="16,7" Click="OnOpenClicked" />
                         <Button x:Name="ResetLayoutBtn" Content="Reset Layout &amp; Folders" CornerRadius="8" Padding="14,7" Click="OnResetLayoutClicked" />
+                        <Button x:Name="UnhideAllBtn" Content="Unhide All (0)" CornerRadius="8" Padding="14,7" Visibility="Collapsed" Click="OnUnhideAllClicked" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -69,6 +70,35 @@
                             <TextBlock x:Name="LpDesktopDesc" Text="Shows .lnk apps from your Desktop alongside Start Menu applications." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <ToggleSwitch x:Name="DesktopToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnOptionChanged" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpStoreTitle" Text="Include Microsoft Store Apps" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LpStoreDesc" Text="Includes UWP / MSIX apps from shell:AppsFolder alongside Win32 apps." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="StoreToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnOptionChanged" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="LpSortTitle" Text="Sort Order" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SortCombo" Grid.Column="1" Width="178" SelectionChanged="OnOptionChanged">
+                            <ComboBoxItem Content="Custom (Drag &amp; Folders)" Tag="Custom" />
+                            <ComboBoxItem Content="Name (A–Z)" Tag="NameAsc" />
+                            <ComboBoxItem Content="Category (Apps / Store)" Tag="Category" />
+                        </ComboBox>
                     </Grid>
 
                     <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />

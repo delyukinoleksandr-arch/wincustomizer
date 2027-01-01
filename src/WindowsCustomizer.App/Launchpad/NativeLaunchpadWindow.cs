@@ -4,6 +4,7 @@ using WindowsCustomizer.App.Helpers;
 using WindowsCustomizer.Core.Launchpad;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Rendering;
+using WindowsCustomizer.Core.Performance;
 
 namespace WindowsCustomizer.App.Launchpad;
 
@@ -28,6 +29,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
     private const uint CMD_ADMIN = 3002;
     private const uint CMD_REVEAL = 3003;
     private const uint CMD_REMOVE_FROM_FOLDER = 3004;
+    private const uint CMD_HIDE_APP = 3005;
 
     private static readonly WndProcDelegate StaticProc = StaticWindowProc;
     private static NativeLaunchpadWindow? _active;
@@ -90,6 +92,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
     {
         _services = services;
         _store = new LaunchpadLayoutStore(services.ConfigManager.DataDirectory);
+        HighResIconExtractor.SetDiskCacheDirectory(_store.IconCacheDirectory);
 
         var startup = new GdiplusStartupInput { GdiplusVersion = 1 };
         GdiplusStartup(out _gdipToken, ref startup, IntPtr.Zero);
@@ -151,7 +154,13 @@ public sealed class NativeLaunchpadWindow : IDisposable
         _store.ResetLayout();
         if (_visible)
         {
-            _layout = _store.LoadOrBuild(_services.Settings.LaunchpadShowDesktopShortcuts, _cols, _rows);
+            _layout = _store.BuildLayoutInstant(
+                _services.Settings.LaunchpadShowDesktopShortcuts,
+                _services.Settings.LaunchpadIncludeStoreApps,
+                _cols, _rows,
+                _services.Settings.LaunchpadSortMode,
+                _services.Settings.LaunchpadHiddenIds,
+                out _);
             _targetPage = 0;
             _pageOffset = 0f;
             _openFolder = null;
@@ -159,6 +168,23 @@ public sealed class NativeLaunchpadWindow : IDisposable
             _dirty = true;
             StartAnim();
         }
+    }
+
+    public void ReloadLayoutSettings()
+    {
+        if (!_visible) return;
+        _layout = _store.BuildLayoutInstant(
+            _services.Settings.LaunchpadShowDesktopShortcuts,
+            _services.Settings.LaunchpadIncludeStoreApps,
+            _cols, _rows,
+            _services.Settings.LaunchpadSortMode,
+            _services.Settings.LaunchpadHiddenIds,
+            out _);
+        _targetPage = Math.Clamp(_targetPage, 0, Math.Max(0, _layout.Pages.Count - 1));
+        _pageOffset = _targetPage;
+        PreloadVisibleIconsAsync();
+        _dirty = true;
+        RenderAndCommit();
     }
 
     public void ShowLaunchpad()
@@ -186,15 +212,42 @@ public sealed class NativeLaunchpadWindow : IDisposable
         _closing = false;
         _caretVisible = true;
 
-        _layout = _store.LoadOrBuild(_services.Settings.LaunchpadShowDesktopShortcuts, _cols, _rows);
+        // INSTANT open from local DB + cached icons (zero disk scan blocking UI!)
+        _layout = _store.BuildLayoutInstant(
+            _services.Settings.LaunchpadShowDesktopShortcuts,
+            _services.Settings.LaunchpadIncludeStoreApps,
+            _cols, _rows,
+            _services.Settings.LaunchpadSortMode,
+            _services.Settings.LaunchpadHiddenIds,
+            out _);
         if (_targetPage >= _layout.Pages.Count) _targetPage = Math.Max(0, _layout.Pages.Count - 1);
         _pageOffset = _targetPage;
 
         CaptureBlurredDesktop();
         PreloadVisibleIconsAsync();
 
+        // Refresh installed Win32 + Store app database silently in background
+        bool incDesk = _services.Settings.LaunchpadShowDesktopShortcuts;
+        bool incStore = _services.Settings.LaunchpadIncludeStoreApps;
+        string sortMode = _services.Settings.LaunchpadSortMode;
+        var hiddenSnap = _services.Settings.LaunchpadHiddenIds.ToList();
+        int cSnap = _cols, rSnap = _rows;
+        Task.Run(() =>
+        {
+            var fresh = _store.RefreshFromDisk(incDesk, incStore, cSnap, rSnap, sortMode, hiddenSnap);
+            if (!_visible || _disposed) return;
+            App.MainWindowInstance?.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_visible || _disposed || _dragging || _openFolder is not null || !string.IsNullOrEmpty(_query)) return;
+                _layout = fresh;
+                PreloadVisibleIconsAsync();
+                _dirty = true;
+                RenderAndCommit();
+            });
+        });
+
         _openAlpha = 0f;
-        _openScale = 1.09f;
+        _openScale = PerformanceProfile.IsLowEndEffective(_services.Settings.PerformanceMode) ? 1.04f : 1.09f;
         _dirty = true;
         _visible = true;
         _phaseStartMs = Environment.TickCount64;
@@ -306,15 +359,16 @@ public sealed class NativeLaunchpadWindow : IDisposable
 
             SelectObject(cdc, old); DeleteObject(bmp); DeleteDC(cdc); ReleaseDC(IntPtr.Zero, sdc);
 
-            // Fast 6x downscale + Gaussian blur -> ultra-creamy macOS frosted wallpaper in <12ms!
-            int dw = Math.Max(1, w / 6), dh = Math.Max(1, h / 6);
+            // Adaptive blur downscale: 10x on potato PCs (instant!), 6x on normal PCs (ultra-creamy macOS frosted wallpaper!)
+            int div = PerformanceProfile.IsLowEndEffective(_services.Settings.PerformanceMode) ? 10 : 6;
+            int dw = Math.Max(1, w / div), dh = Math.Max(1, h / div);
             float[] small = new float[dw * dh * 4];
             for (int y = 0; y < dh; y++)
             {
-                int sy = Math.Min(h - 1, y * 6);
+                int sy = Math.Min(h - 1, y * div);
                 for (int x = 0; x < dw; x++)
                 {
-                    int si = (sy * w + Math.Min(w - 1, x * 6)) * 4;
+                    int si = (sy * w + Math.Min(w - 1, x * div)) * 4;
                     int di = (y * dw + x) * 4;
                     small[di] = raw[si + 2] / 255f;
                     small[di + 1] = raw[si + 1] / 255f;
@@ -323,7 +377,7 @@ public sealed class NativeLaunchpadWindow : IDisposable
                 }
             }
 
-            float[] blurred = SignedDistanceField.GaussianBlurRgbaPremul(small, dw, dh, 8.5f);
+            float[] blurred = SignedDistanceField.GaussianBlurRgbaPremul(small, dw, dh, div == 10 ? 5.2f : 8.5f);
             byte[] outBgra = new byte[w * h * 4];
             for (int y = 0; y < h; y++)
             {
@@ -989,16 +1043,27 @@ public sealed class NativeLaunchpadWindow : IDisposable
     private void HandleRightClick(int x, int y)
     {
         LaunchpadAppEntry? kid = null;
+        LaunchpadEntry? topEntry = null;
         string? targetPath = null;
+        string? targetId = null;
+        bool isStore = false;
         if (_openFolder is not null)
         {
             kid = HitTestOpenFolderChild(x, y);
             targetPath = kid?.Path;
+            targetId = kid?.Id;
+            isStore = kid?.IsStoreApp == true;
         }
         else
         {
             var (_, entry, _) = HitTestGrid(x, y);
-            if (entry is not null && !entry.IsFolder) targetPath = entry.Path;
+            if (entry is not null && !entry.IsFolder)
+            {
+                topEntry = entry;
+                targetPath = entry.Path;
+                targetId = entry.Id;
+                isStore = entry.IsStoreApp;
+            }
         }
         if (string.IsNullOrWhiteSpace(targetPath)) return;
 
@@ -1007,11 +1072,15 @@ public sealed class NativeLaunchpadWindow : IDisposable
         try
         {
             AppendMenu(menu, 0, CMD_OPEN, Localizer.T("btn_open"));
-            AppendMenu(menu, 0, CMD_ADMIN, Localizer.T("lp_run_admin"));
-            AppendMenu(menu, 0, CMD_REVEAL, Localizer.T("lp_reveal"));
+            if (!isStore)
+            {
+                AppendMenu(menu, 0, CMD_ADMIN, Localizer.T("lp_run_admin"));
+                AppendMenu(menu, 0, CMD_REVEAL, Localizer.T("lp_reveal"));
+            }
+            AppendMenu(menu, 0x0800, 0, null);
+            AppendMenu(menu, 0, CMD_HIDE_APP, Localizer.T("lp_hide_app"));
             if (kid is not null && _openFolder is not null)
             {
-                AppendMenu(menu, 0x0800, 0, null);
                 AppendMenu(menu, 0, CMD_REMOVE_FROM_FOLDER, Localizer.T("lp_remove_from_folder"));
             }
             GetCursorPos(out var pt);
@@ -1027,16 +1096,28 @@ public sealed class NativeLaunchpadWindow : IDisposable
                     HideLaunchpad();
                     try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{targetPath}\"") { UseShellExecute = true }); } catch { }
                     break;
+                case CMD_HIDE_APP when !string.IsNullOrWhiteSpace(targetId):
+                    if (!_services.Settings.LaunchpadHiddenIds.Contains(targetId, StringComparer.OrdinalIgnoreCase))
+                    {
+                        _services.Settings.LaunchpadHiddenIds.Add(targetId);
+                        _services.SaveSettingsQuiet();
+                    }
+                    if (kid is not null && _openFolder is not null) _openFolder.Children.Remove(kid);
+                    else if (topEntry is not null && _targetPage >= 0 && _targetPage < _layout.Pages.Count)
+                        _layout.Pages[_targetPage].Remove(topEntry);
+                    _store.Save(_layout);
+                    _dirty = true; RenderAndCommit();
+                    break;
                 case CMD_REMOVE_FROM_FOLDER when kid is not null && _openFolder is not null:
                     _openFolder.Children.Remove(kid);
                     if (_targetPage >= 0 && _targetPage < _layout.Pages.Count)
-                        _layout.Pages[_targetPage].Add(new LaunchpadEntry { Id = kid.Id, Name = kid.Name, Path = kid.Path });
+                        _layout.Pages[_targetPage].Add(new LaunchpadEntry { Id = kid.Id, Name = kid.Name, Path = kid.Path, IsStoreApp = kid.IsStoreApp, LaunchUri = kid.LaunchUri, Category = kid.Category });
                     if (_openFolder.Children.Count <= 1)
                     {
                         if (_openFolder.Children.Count == 1 && _targetPage >= 0 && _targetPage < _layout.Pages.Count)
                         {
                             var lone = _openFolder.Children[0];
-                            _layout.Pages[_targetPage].Add(new LaunchpadEntry { Id = lone.Id, Name = lone.Name, Path = lone.Path });
+                            _layout.Pages[_targetPage].Add(new LaunchpadEntry { Id = lone.Id, Name = lone.Name, Path = lone.Path, IsStoreApp = lone.IsStoreApp, LaunchUri = lone.LaunchUri, Category = lone.Category });
                         }
                         if (_targetPage >= 0 && _targetPage < _layout.Pages.Count)
                             _layout.Pages[_targetPage].Remove(_openFolder);
@@ -1128,6 +1209,11 @@ public sealed class NativeLaunchpadWindow : IDisposable
         HideLaunchpad();
         try
         {
+            if (path.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", path) { UseShellExecute = true });
+                return;
+            }
             var psi = new ProcessStartInfo(path) { UseShellExecute = true };
             if (runAsAdmin) psi.Verb = "runas";
             Process.Start(psi);

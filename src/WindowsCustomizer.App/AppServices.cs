@@ -1,6 +1,8 @@
+using WindowsCustomizer.Core.Cursor;
 using WindowsCustomizer.Core.Integration;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
+using WindowsCustomizer.Core.Privacy;
 using WindowsCustomizer.Core.Rendering;
 using WindowsCustomizer.Core.Spotlight;
 using WindowsCustomizer.Core.Storage;
@@ -23,6 +25,8 @@ public sealed class AppServices : IDisposable
     public LabelStyleManager LabelStyleManager { get; }
     public SpotlightSearchEngine SpotlightEngine { get; }
     public ClipboardHistoryService ClipboardHistory { get; }
+    public PrivacyActivityMonitor PrivacyMonitor { get; }
+    public MacCursorManager CursorManager { get; }
     public WindowsAccentColorService AccentService { get; }
     public GitHubUpdateManager UpdateManager { get; }
 
@@ -48,6 +52,8 @@ public sealed class AppServices : IDisposable
         LabelStyleManager = new LabelStyleManager(ConfigManager.DataDirectory);
         SpotlightEngine = new SpotlightSearchEngine();
         ClipboardHistory = new ClipboardHistoryService();
+        PrivacyMonitor = new PrivacyActivityMonitor();
+        CursorManager = new MacCursorManager(ConfigManager.DataDirectory);
         AccentService = new WindowsAccentColorService();
         UpdateManager = new GitHubUpdateManager();
 
