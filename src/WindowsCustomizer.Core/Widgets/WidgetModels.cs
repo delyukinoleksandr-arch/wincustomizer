@@ -14,15 +14,15 @@ public enum TaskbarWidgetType
 
 public enum TaskbarWidgetSize
 {
-    /// <summary>Compact pill designed to sit inside the Windows 11 taskbar height (~36px).</summary>
+    /// <summary>Compact pill sized dynamically to fit cleanly inside the taskbar height.</summary>
     CompactPill = 0,
-    /// <summary>Wide pill designed to sit inside the Windows 11 taskbar height (~36px).</summary>
+    /// <summary>Wide pill sized dynamically to fit cleanly inside the taskbar height.</summary>
     WidePill = 1,
     /// <summary>Square card floating cleanly right above the taskbar (~108x108).</summary>
     Square = 2,
-    /// <summary>Rectangular card floating cleanly right above the taskbar (~236x108).</summary>
+    /// <summary>Rectangular card floating cleanly right above the taskbar (~236x96).</summary>
     Rectangle = 3,
-    /// <summary>Large card floating cleanly right above the taskbar (~300x136).</summary>
+    /// <summary>Large card floating cleanly right above the taskbar (~288x124).</summary>
     Large = 4
 }
 
@@ -32,9 +32,9 @@ public enum TaskbarWidgetStyle
     VanillaFluent = 0,
     /// <summary>Almost completely transparent — blends seamlessly into TranslucentTB / clear taskbars.</summary>
     Transparent = 1,
-    /// <summary>Live frosted backdrop blur — blends seamlessly into blurred/acrylic taskbars.</summary>
+    /// <summary>True native DWM hardware frosted blur — live &amp; visible on screen share/screenshots.</summary>
     FrostedBlur = 2,
-    /// <summary>Signature Apple-inspired Liquid Glass with live refraction &amp; specular rim.</summary>
+    /// <summary>Signature Apple-inspired Liquid Glass using native DWM acrylic + specular rim (screen-share visible).</summary>
     LiquidGlass = 3,
     /// <summary>Clean opaque minimal card with hairline border.</summary>
     SolidMinimal = 4
@@ -68,34 +68,46 @@ public sealed class TaskbarWidgetConfig
     public int FreeX { get; set; } = 24;
     public int FreeY { get; set; } = 24;
 
-    public static (int WidthDip, int HeightDip) GetDimensionsDip(TaskbarWidgetType type, TaskbarWidgetSize size)
+    public bool IsPillSize => Size is TaskbarWidgetSize.CompactPill or TaskbarWidgetSize.WidePill;
+
+    /// <summary>
+    /// Computes exact DIP dimensions. Pill heights automatically adapt to the real Windows
+    /// taskbar height minus clean vertical padding so they ALWAYS fit inside without clipping.
+    /// </summary>
+    public static (int WidthDip, int HeightDip) GetDimensionsDip(
+        TaskbarWidgetType type,
+        TaskbarWidgetSize size,
+        double taskbarHeightDip = 48.0)
     {
+        // Standard Win11 taskbar is 48 DIP; compact is ~32-40 DIP; tall is ~56-64 DIP.
+        int tbInnerH = (int)Math.Clamp(Math.Round(taskbarHeightDip - 10.0), 26, 48);
+
         return size switch
         {
             TaskbarWidgetSize.CompactPill => type switch
             {
-                TaskbarWidgetType.ClockWidget => (92, 36),
-                TaskbarWidgetType.FocusTimer => (100, 36),
-                TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget => (40, 36),
-                TaskbarWidgetType.DiskMonitor => (116, 36),
-                TaskbarWidgetType.NetworkMonitor => (124, 36),
-                TaskbarWidgetType.SystemMonitor => (128, 36),
-                _ => (176, 36) // MediaPlayer compact
+                TaskbarWidgetType.ClockWidget => (82, tbInnerH),
+                TaskbarWidgetType.FocusTimer => (92, tbInnerH),
+                TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget => (tbInnerH + 4, tbInnerH),
+                TaskbarWidgetType.DiskMonitor => (114, tbInnerH),
+                TaskbarWidgetType.NetworkMonitor => (118, tbInnerH),
+                TaskbarWidgetType.SystemMonitor => (122, tbInnerH),
+                _ => (168, tbInnerH) // MediaPlayer compact pill
             },
             TaskbarWidgetSize.WidePill => type switch
             {
-                TaskbarWidgetType.ClockWidget => (148, 36),
-                TaskbarWidgetType.FocusTimer => (148, 36),
-                TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget => (76, 36),
-                TaskbarWidgetType.DiskMonitor => (186, 36),
-                TaskbarWidgetType.NetworkMonitor => (188, 36),
-                TaskbarWidgetType.SystemMonitor => (196, 36),
-                _ => (256, 36) // MediaPlayer wide pill
+                TaskbarWidgetType.ClockWidget => (138, tbInnerH),
+                TaskbarWidgetType.FocusTimer => (136, tbInnerH),
+                TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget => (tbInnerH * 2, tbInnerH),
+                TaskbarWidgetType.DiskMonitor => (176, tbInnerH),
+                TaskbarWidgetType.NetworkMonitor => (176, tbInnerH),
+                TaskbarWidgetType.SystemMonitor => (182, tbInnerH),
+                _ => (232, tbInnerH) // MediaPlayer wide pill
             },
-            TaskbarWidgetSize.Square => (116, 116),
-            TaskbarWidgetSize.Rectangle => (248, 108),
-            TaskbarWidgetSize.Large => (304, 140),
-            _ => (200, 36)
+            TaskbarWidgetSize.Square => (108, 108),
+            TaskbarWidgetSize.Rectangle => (236, 96),
+            TaskbarWidgetSize.Large => (288, 124),
+            _ => (180, tbInnerH)
         };
     }
 

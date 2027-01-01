@@ -323,7 +323,31 @@ public static class Localizer
             ["wid_ctx_reset_pos"] = "Reset Position to Taskbar",
             ["wid_ctx_reset_timer"] = "Reset Timer",
             ["wid_ctx_next_drive"] = "Switch Drive",
-            ["wid_ctx_hide"] = "Hide Widget"
+            ["wid_ctx_hide"] = "Hide Widget",
+
+            // Launchpad
+            ["nav_launchpad"] = "Launchpad",
+            ["lp_title"] = "Launchpad",
+            ["lp_subtitle"] = "Full-screen macOS-style app launcher with silky 60fps zoom animations, blurred wallpaper, instant search, drag-and-drop folders, and multi-page gliding.",
+            ["lp_enable"] = "Enable Launchpad",
+            ["lp_enable_desc"] = "Press your hotkey anytime to zoom open all installed apps over a frosted blurred desktop. Uses zero extra RAM when closed.",
+            ["lp_hotkey"] = "Shortcut Key",
+            ["lp_hotkey_desc"] = "Global keyboard shortcut to open or close Launchpad.",
+            ["lp_open_now"] = "Open Launchpad",
+            ["lp_reset_layout"] = "Reset Layout & Folders",
+            ["lp_reset_done"] = "Launchpad layout reset to alphabetical order.",
+            ["lp_desktop_title"] = "Include Desktop Shortcuts",
+            ["lp_desktop_desc"] = "Shows .lnk apps from your Desktop alongside Start Menu applications.",
+            ["lp_cols_title"] = "Icons per Row",
+            ["lp_cols_desc"] = "Default macOS Launchpad uses 7 columns.",
+            ["lp_rows_title"] = "Rows per Page",
+            ["lp_rows_desc"] = "Default macOS Launchpad uses 5 rows.",
+            ["lp_search"] = "Search",
+            ["lp_no_results"] = "No matching apps found",
+            ["lp_new_folder"] = "Folder",
+            ["lp_run_admin"] = "Run as Administrator",
+            ["lp_reveal"] = "Reveal in Explorer",
+            ["lp_remove_from_folder"] = "Remove from Folder"
         },
 
         ["uk-UA"] = new()
@@ -576,7 +600,30 @@ public static class Localizer
             ["wid_ctx_reset_pos"] = "Повернути на панель задач",
             ["wid_ctx_reset_timer"] = "Скинути таймер",
             ["wid_ctx_next_drive"] = "Змінити диск",
-            ["wid_ctx_hide"] = "Сховати віджет"
+            ["wid_ctx_hide"] = "Сховати віджет",
+
+            ["nav_launchpad"] = "Launchpad",
+            ["lp_title"] = "Launchpad",
+            ["lp_subtitle"] = "Повноекранний лаунчер у стилі macOS: плавні 60fps-анімації, розмиті шпалери, миттєвий пошук, папки перетягуванням і гортання сторінок.",
+            ["lp_enable"] = "Увімкнути Launchpad",
+            ["lp_enable_desc"] = "Натисни гарячу клавішу будь-коли, щоб плавно відкрити всі встановлені програми поверх розмитого робочого столу. Коли закрито — 0% CPU.",
+            ["lp_hotkey"] = "Гаряча клавіша",
+            ["lp_hotkey_desc"] = "Комбінація клавіш для відкриття або закриття Launchpad.",
+            ["lp_open_now"] = "Відкрити Launchpad",
+            ["lp_reset_layout"] = "Скинути сітку й папки",
+            ["lp_reset_done"] = "Сітку Launchpad скинуто за алфавітом.",
+            ["lp_desktop_title"] = "Показувати ярлики з робочого столу",
+            ["lp_desktop_desc"] = "Додає програми (.lnk) із робочого столу поруч із меню «Пуск».",
+            ["lp_cols_title"] = "Іконок у рядку",
+            ["lp_cols_desc"] = "У стандартному macOS Launchpad — 7 колонок.",
+            ["lp_rows_title"] = "Рядків на сторінці",
+            ["lp_rows_desc"] = "У стандартному macOS Launchpad — 5 рядків.",
+            ["lp_search"] = "Пошук",
+            ["lp_no_results"] = "Програм не знайдено",
+            ["lp_new_folder"] = "Папка",
+            ["lp_run_admin"] = "Запустити від імені адміністратора",
+            ["lp_reveal"] = "Показати у Провіднику",
+            ["lp_remove_from_folder"] = "Прибрати з папки"
         },
 
         ["de-DE"] = new()
@@ -700,7 +747,8 @@ public static class Localizer
             ["act_terminal"] = "Windows Terminal",
             ["act_empty_bin"] = "Empty Recycle Bin",
             ["act_lock"] = "Lock PC",
-            ["nav_widgets"] = "Taskbar-Widgets"
+            ["nav_widgets"] = "Taskbar-Widgets",
+            ["nav_launchpad"] = "Launchpad"
         },
 
         ["es-ES"] = new()
@@ -782,7 +830,8 @@ public static class Localizer
             ["ctx_color"] = "Color",
             ["ctx_style"] = "Estilo",
             ["ctx_symbol"] = "Símbolo",
-            ["nav_widgets"] = "Widgets"
+            ["nav_widgets"] = "Widgets",
+            ["nav_launchpad"] = "Launchpad"
         },
 
         ["pl-PL"] = new()
@@ -864,7 +913,8 @@ public static class Localizer
             ["ctx_color"] = "Kolor",
             ["ctx_style"] = "Styl",
             ["ctx_symbol"] = "Symbol",
-            ["nav_widgets"] = "Widżety"
+            ["nav_widgets"] = "Widżety",
+            ["nav_launchpad"] = "Launchpad"
         }
     };
 }

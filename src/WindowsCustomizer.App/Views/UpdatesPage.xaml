@@ -23,7 +23,7 @@
 
                         <StackPanel Spacing="5">
                             <StackPanel Orientation="Horizontal" Spacing="10">
-                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v0.9.0" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="InstalledVersionText" Text="Installed: v1.0.0" FontSize="20" FontWeight="SemiBold" />
                                 <Border
                                     x:Name="StatusPill"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -129,7 +129,7 @@
                     </Grid>
                     <TextBlock
                         x:Name="ReleaseNotesText"
-                        Text="v0.9.0 — Taskbar Widgets (Media Player, Photo/Video Frames, System, Disk, Network, Clock &amp; Focus Timer)&#x0a;• New Taskbar Widgets section with 8 native floating widgets — 0% CPU/RAM when turned off&#x0a;• Media Player widget (Spotify, YouTube &amp; browsers via SMTC) with cover art, title/artist, prev/play/pause/next, and conditional Like button (Spotify only via Alt+Shift+B)&#x0a;• Photo Frame (PNG/JPG/WEBP/GIF incl. animated GIF) &amp; muted looping Video Frame (MP4/WMV/MOV/WEBM/MKV)&#x0a;• System Monitor (CPU sparkline + RAM), Disk Monitor, Network speed &amp; Battery, Clock &amp; Date, and interactive Focus (Pomodoro) Timer&#x0a;• 5 sizes (Compact Pill, Wide Pill, Square, Rectangle, Large) &amp; 5 styles (Vanilla Fluent, Transparent, Frosted Blur, Liquid Glass, Solid Minimal)&#x0a;• Drag anywhere, lock positions, right-click quick menu, and auto-snap to your Windows taskbar"
+                        Text="v1.0.0 — macOS Launchpad + Rock-Solid Screen-Share-Visible Taskbar Widgets&#x0a;• NEW: Full-screen macOS-style Launchpad (Ctrl+Shift+L / F4) with silky 60fps zoom animations, creamy blurred desktop backdrop, crisp 128px native icons, instant top-center search, smooth horizontal page gliding, drag-and-drop reordering, and frosted 3×3 folders&#x0a;• FIXED (CRITICAL): Permanently eliminated widget FailFast crash (CallbackOnCollectedDelegate) using a static pinned WndProc delegate &amp; safe in-place updates&#x0a;• FIXED: Removed WDA_EXCLUDEFROMCAPTURE from Taskbar Widgets — Frosted Blur &amp; Liquid Glass now use native Windows 11 DWM Acrylic and are 100% visible on Discord, Zoom, OBS screen shares, and screenshots&#x0a;• FIXED: Dynamic Per-Monitor DPI taskbar docking using real Shell_TrayWnd, ReBarWindow32 &amp; TrayNotifyWnd coordinates — pills always fit cleanly inside the taskbar height with symmetrical margins and auto-hide during fullscreen games/videos&#x0a;• FIXED: Guarded all WidgetsPage controls against spurious events so widgets never vanish or reset when tweaking options"
                         FontSize="13"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap"

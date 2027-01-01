@@ -160,7 +160,7 @@
             </StackPanel>
 
             <TextBlock
-                Text="Tip: Spotify Liked button appears automatically only when Spotify is playing (uses Spotify's built-in Alt+Shift+B shortcut). Frosted Blur &amp; Liquid Glass use live WDA_EXCLUDEFROMCAPTURE backdrop blur; Transparent, Vanilla Fluent &amp; Solid work cleanly inside screenshots too."
+                Text="Tip: All widgets now use native Windows 11 DWM Acrylic blur and are 100% visible on Discord, OBS, Zoom screen shares, and screenshots. Pill widgets automatically size to fit cleanly inside your taskbar; Square/Rectangle/Large cards dock above it. Spotify Liked (♥) appears automatically only when Spotify is playing."
                 FontSize="11.5"
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 TextWrapping="Wrap" />

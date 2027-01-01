@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Rendering;
@@ -6,19 +7,19 @@ using WindowsCustomizer.Core.Widgets;
 namespace WindowsCustomizer.App.Widgets;
 
 /// <summary>
-/// Ultra-clean native Win32 layered taskbar widget window (WS_EX_LAYERED | WS_EX_NOACTIVATE).
-/// - Zero grey box, pixel-perfect AA rounded corners &amp; capsule pills
-/// - Never steals focus from games/browsers/editors when clicked
-/// - Supports 5 visual styles matching ANY Windows taskbar:
-///   VanillaFluent, Transparent (for TranslucentTB), FrostedBlur (live), LiquidGlass (live refraction), SolidMinimal
-/// - Supports 5 sizes (CompactPill, WidePill, Square, Rectangle, Large)
-/// - Draggable with right-click context menu &amp; live interactive controls
+/// Rock-solid, crash-proof native Win32 taskbar widget window.
+/// KEY FIXES (v1.0.0):
+/// 1. Static pinned WndProcDelegate + single registered class + HWND map (permanently fixes
+///    CallbackOnCollectedDelegate FailFast crash!).
+/// 2. ZERO WDA_EXCLUDEFROMCAPTURE — uses genuine native Windows DWM Acrylic/Blur via
+///    SetWindowCompositionAttribute + DwmExtendFrameIntoClientArea so widgets ARE 100% live,
+///    blurred, AND visible on Discord / Zoom / OBS screen shares and screenshots!
+/// 3. Dynamic Per-Monitor DPI sizing calculated from the real Shell_TrayWnd height so pills
+///    ALWAYS sit centered cleanly inside the Windows 11 taskbar.
+/// 4. In-place style/size/opacity updates without tearing down or flashing windows.
 /// </summary>
 public sealed class NativeWidgetWindow : IDisposable
 {
-    private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
-    private const uint WDA_NONE = 0x00000000;
-    private const int TIMER_LIVE_BG = 1;
     private const int TIMER_ANIM = 2;
 
     private const uint CMD_OPEN_CFG = 2001;
@@ -28,52 +29,46 @@ public sealed class NativeWidgetWindow : IDisposable
     private const uint CMD_RESET_TIMER = 2005;
     private const uint CMD_NEXT_DRIVE = 2006;
 
+    // Static pinned delegate & shared class — NEVER garbage collected!
+    private static readonly WndProcDelegate StaticWndProc = StaticWindowProc;
+    private static readonly ConcurrentDictionary<IntPtr, NativeWidgetWindow> Instances = new();
+    private static readonly object ClassLock = new();
+    private static string? _registeredClassName;
+
     private readonly TaskbarWidgetConfig _config;
     private readonly WidgetManagerService _manager;
-    private readonly WndProcDelegate _wndProc;
-    private readonly IntPtr _gdipToken;
+    private readonly IntPtr _fontFamily;
     private IntPtr _hwnd;
     private bool _disposed;
     private bool _isDark = true;
-    private bool _excludeFromCaptureActive;
-    private bool _liveBgTimerActive;
+    private bool _usingDwmGlass;
     private bool _animTimerActive;
+    private bool _hiddenForFullscreen;
+    private bool _windowVisible;
 
     private double _dpiScale = 1.0;
+    private double _taskbarHeightDip = 48.0;
     private int _winX, _winY, _winW, _winH;
     private bool _dragging;
     private POINT _dragStartCursor;
     private int _dragStartWinX, _dragStartWinY;
-    private int _hoveredBtn = -1; // 0=prev, 1=play, 2=next, 3=like, 10=main
+    private int _hoveredBtn = -1; // 0=prev, 1=play, 2=next, 3=like
 
     // Focus Timer state
     private int _focusRemainingSec;
     private bool _focusRunning;
     private long _lastFocusTickMs;
 
-    // Live backdrop capture buffers (only allocated for FrostedBlur / LiquidGlass!)
-    private byte[]? _capRaw;
-    private byte[]? _prevCapRaw;
-    private float[]? _sharpBg;
-    private float[]? _smallBg;
-    private float[]? _blurredBg;
-    private int _bgBufW, _bgBufH;
-    private float _avgBgLum = 0.25f;
-    private int _lastCapX = int.MinValue, _lastCapY = int.MinValue;
-
     // Frame cache & GDI handles
     private byte[]? _frameBgra;
     private IntPtr _memDc, _dibBmp, _dibOldBmp, _dibBits;
     private int _dibW, _dibH;
-    private IntPtr _capDc, _capBmp, _capOldBmp;
-    private int _capBmpW, _capBmpH;
 
     // Media providers (allocated only when Type == PhotoFrame or VideoWidget)
     private ImageFrameProvider? _imageProvider;
     private VideoFrameProvider? _videoProvider;
 
     // GDI+ fonts & formats
-    private readonly IntPtr _fontFamily;
     private readonly IntPtr _fontTitle, _fontSub, _fontBig, _fontSmall, _fontClockLarge, _fontClockPill;
     private readonly IntPtr _sfLeft, _sfCenter, _sfRight;
 
@@ -83,21 +78,19 @@ public sealed class NativeWidgetWindow : IDisposable
     public int WidthPx => _winW;
     public int HeightPx => _winH;
 
-    public NativeWidgetWindow(TaskbarWidgetConfig config, WidgetManagerService manager, IntPtr gdipToken, IntPtr fontFamily)
+    public NativeWidgetWindow(TaskbarWidgetConfig config, WidgetManagerService manager, IntPtr fontFamily)
     {
         _config = config;
         _manager = manager;
-        _gdipToken = gdipToken;
         _fontFamily = fontFamily;
-        _wndProc = WindowProc;
         _focusRemainingSec = Math.Max(1, config.FocusMinutes) * 60;
 
-        GdipCreateFont(_fontFamily, 12.2f, 1, 2, out _fontTitle);
-        GdipCreateFont(_fontFamily, 10.2f, 0, 2, out _fontSub);
-        GdipCreateFont(_fontFamily, 16.5f, 1, 2, out _fontBig);
-        GdipCreateFont(_fontFamily, 9.4f, 1, 2, out _fontSmall);
-        GdipCreateFont(_fontFamily, 26f, 1, 2, out _fontClockLarge);
-        GdipCreateFont(_fontFamily, 13.5f, 1, 2, out _fontClockPill);
+        GdipCreateFont(_fontFamily, 11.4f, 1, 2, out _fontTitle);
+        GdipCreateFont(_fontFamily, 9.6f, 0, 2, out _fontSub);
+        GdipCreateFont(_fontFamily, 15.8f, 1, 2, out _fontBig);
+        GdipCreateFont(_fontFamily, 9.2f, 1, 2, out _fontSmall);
+        GdipCreateFont(_fontFamily, 24f, 1, 2, out _fontClockLarge);
+        GdipCreateFont(_fontFamily, 12.6f, 1, 2, out _fontClockPill);
 
         GdipCreateStringFormat(0, 0, out _sfLeft);
         GdipSetStringFormatLineAlign(_sfLeft, 1);
@@ -115,41 +108,173 @@ public sealed class NativeWidgetWindow : IDisposable
         GdipSetStringFormatFlags(_sfRight, 0x00001000);
 
         _isDark = _manager.IsSystemDark();
+        _usingDwmGlass = WantsDwmGlass();
         CreateNativeWindow();
-        ApplyConfigChanges(positionOnly: false);
+        ApplyConfigChanges(taskbarDpiScale: 1.0, taskbarHeightDip: 48.0, forceRecreateSurface: false);
+    }
+
+    private bool WantsDwmGlass() =>
+        _config.Type is not (TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget)
+        && _config.Style is TaskbarWidgetStyle.FrostedBlur or TaskbarWidgetStyle.LiquidGlass;
+
+    private static string EnsureWindowClass()
+    {
+        lock (ClassLock)
+        {
+            if (_registeredClassName is not null) return _registeredClassName;
+            string cls = $"WCWidgetSurfaceV2_{Environment.ProcessId}";
+            var wc = new WNDCLASSEX
+            {
+                cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
+                lpfnWndProc = Marshal.GetFunctionPointerForDelegate(StaticWndProc),
+                hInstance = GetModuleHandle(null),
+                hCursor = LoadCursor(IntPtr.Zero, (IntPtr)32512),
+                lpszClassName = cls
+            };
+            RegisterClassEx(ref wc);
+            _registeredClassName = cls;
+            return cls;
+        }
     }
 
     private void CreateNativeWindow()
     {
-        string className = $"WCWidget_{_config.Id}_{Environment.ProcessId}";
-        var wc = new WNDCLASSEX
-        {
-            cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
-            lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc),
-            hInstance = GetModuleHandle(null),
-            hCursor = LoadCursor(IntPtr.Zero, (IntPtr)32512),
-            lpszClassName = className
-        };
-        RegisterClassEx(ref wc);
+        DestroyNativeWindow();
 
-        int exStyle = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        string cls = EnsureWindowClass();
+        _usingDwmGlass = WantsDwmGlass();
+
+        // IMPORTANT:
+        // - DWM Acrylic/Blur windows MUST NOT have WS_EX_LAYERED (otherwise Windows disables acrylic!)
+        // - Non-glass / Photo / Video / Transparent windows use WS_EX_LAYERED + UpdateLayeredWindow
+        //   for crisp pixel-perfect SDF alpha rounded corners.
+        // - NEITHER mode uses WDA_EXCLUDEFROMCAPTURE, so ALL widgets show cleanly on screen share & screenshots!
+        int exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+        if (!_usingDwmGlass) exStyle |= WS_EX_LAYERED;
         if (_manager.AlwaysOnTop) exStyle |= WS_EX_TOPMOST;
 
         _hwnd = CreateWindowEx(
-            exStyle, className, $"WCWidget_{_config.Type}", WS_POPUP,
-            0, 0, 100, 36,
-            IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
+            exStyle, cls, $"WCWidget_{_config.Type}", WS_POPUP,
+            _winX, _winY, Math.Max(40, _winW), Math.Max(28, _winH),
+            IntPtr.Zero, IntPtr.Zero, GetModuleHandle(null), IntPtr.Zero);
+
+        if (_hwnd != IntPtr.Zero)
+        {
+            Instances[_hwnd] = this;
+            if (_usingDwmGlass)
+            {
+                ApplyDwmAcrylicEffect();
+            }
+        }
+    }
+
+    private void DestroyNativeWindow()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        IntPtr h = _hwnd;
+        _hwnd = IntPtr.Zero;
+        _windowVisible = false;
+        Instances.TryRemove(h, out _);
+        try
+        {
+            if (_animTimerActive) { KillTimer(h, TIMER_ANIM); _animTimerActive = false; }
+            DestroyWindow(h);
+        }
+        catch { }
+    }
+
+    private void ApplyDwmAcrylicEffect()
+    {
+        if (_hwnd == IntPtr.Zero || !_usingDwmGlass) return;
+        try
+        {
+            // Extend glass frame into entire client area so alpha channel blends straight over desktop/taskbar
+            var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(_hwnd, ref margins);
+
+            // Native Windows 11 rounded corners (smooth GPU AA, zero grey box!)
+            int cornerPref = _config.IsPillSize ? 2 /* DWMWCP_ROUND */ : 2 /* DWMWCP_ROUND */;
+            DwmSetWindowAttribute(_hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, ref cornerPref, sizeof(int));
+
+            bool isLiquid = _config.Style == TaskbarWidgetStyle.LiquidGlass;
+            // Suppress harsh DWM border on Frosted Blur; keep subtle luminous rim on Liquid Glass
+            uint borderCol = isLiquid
+                ? (_isDark ? 0x55FFFFFFu : 0x66FFFFFFu)
+                : (_isDark ? 0x22FFFFFFu : 0x22000000u);
+            DwmSetWindowAttribute(_hwnd, 34 /* DWMWA_BORDER_COLOR */, ref borderCol, sizeof(uint));
+
+            // GradientColor format is AABBGGRR
+            byte r = _isDark ? (byte)16 : (byte)245;
+            byte g = _isDark ? (byte)18 : (byte)247;
+            byte b = _isDark ? (byte)24 : (byte)252;
+            if (!string.IsNullOrWhiteSpace(_config.CustomTintHex) && ColorMath.TryParseHex(_config.CustomTintHex, out byte tr, out byte tg, out byte tb))
+            {
+                r = (byte)(r * 0.55 + tr * 0.45);
+                g = (byte)(g * 0.55 + tg * 0.45);
+                b = (byte)(b * 0.55 + tb * 0.45);
+            }
+
+            double op = Math.Clamp(_config.Opacity, 0.25, 1.0);
+            byte a = (byte)Math.Clamp((int)Math.Round((isLiquid ? (_isDark ? 72 : 108) : (_isDark ? 112 : 148)) * op), 16, 230);
+            uint abgr = ((uint)a << 24) | ((uint)b << 16) | ((uint)g << 8) | r;
+
+            var accent = new ACCENT_POLICY
+            {
+                AccentState = isLiquid ? 4 /* ACRYLIC */ : 3 /* BLURBEHIND */,
+                AccentFlags = 2,
+                GradientColor = abgr
+            };
+            // On Windows 11 Build 22621+, ACCENT_ENABLE_ACRYLICBLURBEHIND gives rich creamy blur for both styles!
+            accent.AccentState = 4;
+
+            int sz = Marshal.SizeOf<ACCENT_POLICY>();
+            IntPtr ptr = Marshal.AllocHGlobal(sz);
+            try
+            {
+                Marshal.StructureToPtr(accent, ptr, false);
+                var data = new WCA_DATA { Attribute = 19 /* WCA_ACCENT_POLICY */, Data = ptr, SizeOfData = sz };
+                SetWindowCompositionAttribute(_hwnd, ref data);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(ptr);
+            }
+        }
+        catch { }
     }
 
     public void UpdateAlwaysOnTop(bool topMost)
     {
-        if (_hwnd == IntPtr.Zero) return;
+        if (_hwnd == IntPtr.Zero || _hiddenForFullscreen) return;
         SetWindowPos(_hwnd, topMost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
+    public void SetFullscreenHidden(bool hidden)
+    {
+        if (_hiddenForFullscreen == hidden || _hwnd == IntPtr.Zero) return;
+        _hiddenForFullscreen = hidden;
+        if (hidden)
+        {
+            ShowWindow(_hwnd, SW_HIDE);
+            _windowVisible = false;
+        }
+        else
+        {
+            ShowWindow(_hwnd, SW_SHOWNOACTIVATE);
+            _windowVisible = true;
+            RaiseAboveTaskbarIfNeeded();
+            RenderAndCommit();
+        }
     }
 
     public void RaiseAboveTaskbarIfNeeded()
     {
-        if (_hwnd == IntPtr.Zero || !_manager.AlwaysOnTop || !IsWindowVisible(_hwnd)) return;
+        if (_hwnd == IntPtr.Zero || !_manager.AlwaysOnTop || _hiddenForFullscreen) return;
+        if (!_windowVisible)
+        {
+            ShowWindow(_hwnd, SW_SHOWNOACTIVATE);
+            _windowVisible = true;
+        }
         SetWindowPos(_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
@@ -158,51 +283,61 @@ public sealed class NativeWidgetWindow : IDisposable
         _winX = x;
         _winY = y;
         if (_hwnd == IntPtr.Zero) return;
-        if (NeedsLiveBackdrop())
+        if (_usingDwmGlass)
         {
-            CaptureLiveBackdrop(force: true);
+            SetWindowPos(_hwnd, _manager.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST,
+                _winX, _winY, _winW, _winH, SWP_NOACTIVATE);
         }
         RenderAndCommit();
     }
 
-    public void ApplyConfigChanges(bool positionOnly = false)
+    public void ApplyMetricsAndStyle(double taskbarDpiScale, double taskbarHeightDip)
     {
-        if (_disposed || _hwnd == IntPtr.Zero) return;
+        ApplyConfigChanges(taskbarDpiScale, taskbarHeightDip, forceRecreateSurface: false);
+    }
 
-        _dpiScale = GetSystemDpiScale();
-        var (wd, hd) = TaskbarWidgetConfig.GetDimensionsDip(_config.Type, _config.Size);
-        _winW = Math.Max(28, (int)Math.Round(wd * _dpiScale));
-        _winH = Math.Max(28, (int)Math.Round(hd * _dpiScale));
+    public void ApplyConfigChanges(double taskbarDpiScale, double taskbarHeightDip, bool forceRecreateSurface = false)
+    {
+        if (_disposed) return;
 
-        if (!positionOnly)
+        _dpiScale = Math.Clamp(taskbarDpiScale, 0.75, 4.0);
+        _taskbarHeightDip = Math.Clamp(taskbarHeightDip, 32.0, 96.0);
+
+        var (wd, hd) = TaskbarWidgetConfig.GetDimensionsDip(_config.Type, _config.Size, _taskbarHeightDip);
+        _winW = Math.Max(32, (int)Math.Round(wd * _dpiScale));
+        _winH = Math.Max(26, (int)Math.Round(hd * _dpiScale));
+
+        if (_config.Type == TaskbarWidgetType.FocusTimer && !_focusRunning)
+            _focusRemainingSec = Math.Max(1, _config.FocusMinutes) * 60;
+
+        bool needGlass = WantsDwmGlass();
+        if (forceRecreateSurface || _hwnd == IntPtr.Zero || needGlass != _usingDwmGlass)
         {
-            if (_config.Type == TaskbarWidgetType.FocusTimer && !_focusRunning)
-                _focusRemainingSec = Math.Max(1, _config.FocusMinutes) * 60;
-
-            bool needsWda = NeedsLiveBackdrop();
-            if (needsWda != _excludeFromCaptureActive)
-            {
-                _excludeFromCaptureActive = SetWindowDisplayAffinity(_hwnd, needsWda ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE) && needsWda;
-            }
-            if (!needsWda)
-            {
-                StopLiveBgTimer();
-                ReleaseBackdropBuffers();
-                ReleaseCaptureGdi();
-            }
-            else if (_excludeFromCaptureActive)
-            {
-                StartLiveBgTimer();
-            }
-
-            SetupMediaProviders();
-            UpdateAnimTimer();
+            CreateNativeWindow();
+        }
+        else if (_usingDwmGlass)
+        {
+            ApplyDwmAcrylicEffect();
         }
 
+        if (_hwnd == IntPtr.Zero) return;
+
+        SetupMediaProviders();
+        UpdateAnimTimer();
         UpdateAlwaysOnTop(_manager.AlwaysOnTop);
-        if (NeedsLiveBackdrop()) CaptureLiveBackdrop(force: true);
+
+        if (_usingDwmGlass)
+        {
+            SetWindowPos(_hwnd, _manager.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST,
+                _winX, _winY, _winW, _winH, SWP_NOACTIVATE);
+        }
+
+        if (!_hiddenForFullscreen)
+        {
+            ShowWindow(_hwnd, SW_SHOWNOACTIVATE);
+            _windowVisible = true;
+        }
         RenderAndCommit();
-        ShowWindow(_hwnd, SW_SHOWNOACTIVATE);
     }
 
     private void SetupMediaProviders()
@@ -236,7 +371,7 @@ public sealed class NativeWidgetWindow : IDisposable
                 _videoProvider = new VideoFrameProvider();
                 _videoProvider.FrameReady += (_, _) => _manager.Dispatch(() =>
                 {
-                    if (!_disposed && !_dragging) RenderAndCommit();
+                    if (!_disposed && !_dragging && !_hiddenForFullscreen) RenderAndCommit();
                 });
             }
             _videoProvider.Load(_config.MediaPath, _winW, _winH);
@@ -250,11 +385,12 @@ public sealed class NativeWidgetWindow : IDisposable
 
     private void UpdateAnimTimer()
     {
-        bool needAnim = (_config.Type == TaskbarWidgetType.PhotoFrame && _imageProvider?.IsAnimated == true);
+        if (_hwnd == IntPtr.Zero) return;
+        bool needAnim = _config.Type == TaskbarWidgetType.PhotoFrame && _imageProvider?.IsAnimated == true;
         if (needAnim && !_animTimerActive)
         {
             _animTimerActive = true;
-            SetTimer(_hwnd, TIMER_ANIM, 40, IntPtr.Zero);
+            SetTimer(_hwnd, TIMER_ANIM, 45, IntPtr.Zero);
         }
         else if (!needAnim && _animTimerActive)
         {
@@ -263,26 +399,9 @@ public sealed class NativeWidgetWindow : IDisposable
         }
     }
 
-    private void StartLiveBgTimer()
-    {
-        if (_liveBgTimerActive || _hwnd == IntPtr.Zero) return;
-        _liveBgTimerActive = true;
-        SetTimer(_hwnd, TIMER_LIVE_BG, 66 /* ~15 fps smart-diffed */, IntPtr.Zero);
-    }
-
-    private void StopLiveBgTimer()
-    {
-        if (!_liveBgTimerActive) return;
-        _liveBgTimerActive = false;
-        if (_hwnd != IntPtr.Zero) KillTimer(_hwnd, TIMER_LIVE_BG);
-    }
-
-    private bool NeedsLiveBackdrop() =>
-        _config.Style is TaskbarWidgetStyle.FrostedBlur or TaskbarWidgetStyle.LiquidGlass;
-
     public void OnTelemetryOrClockTick()
     {
-        if (_disposed || _hwnd == IntPtr.Zero) return;
+        if (_disposed || _hwnd == IntPtr.Zero || _hiddenForFullscreen) return;
 
         if (_config.Type == TaskbarWidgetType.FocusTimer && _focusRunning)
         {
@@ -310,97 +429,132 @@ public sealed class NativeWidgetWindow : IDisposable
 
     public void OnMediaChanged()
     {
-        if (_disposed || _config.Type != TaskbarWidgetType.MediaPlayer) return;
+        if (_disposed || _hiddenForFullscreen || _config.Type != TaskbarWidgetType.MediaPlayer) return;
         RenderAndCommit();
     }
 
     public void OnSystemThemeChanged(bool isDark)
     {
+        if (_isDark == isDark) return;
         _isDark = isDark;
-        if (!_disposed && !NeedsLiveBackdrop()) RenderAndCommit();
+        if (_disposed || _hwnd == IntPtr.Zero) return;
+        if (_usingDwmGlass) ApplyDwmAcrylicEffect();
+        RenderAndCommit();
     }
 
     public void RenderAndCommit()
     {
-        if (_disposed || _hwnd == IntPtr.Zero || _winW <= 0 || _winH <= 0) return;
+        if (_disposed || _hwnd == IntPtr.Zero || _winW <= 0 || _winH <= 0 || _hiddenForFullscreen) return;
 
-        int w = _winW, h = _winH;
-        float s = (float)_dpiScale;
-        int byteLen = w * h * 4;
-        if (_frameBgra is null || _frameBgra.Length != byteLen)
-            _frameBgra = new byte[byteLen];
-        else
-            Array.Clear(_frameBgra, 0, byteLen);
-
-        bool isPill = _config.Size is TaskbarWidgetSize.CompactPill or TaskbarWidgetSize.WidePill;
-        float radius = isPill ? MathF.Min(10f * s, h * 0.5f) : 16f * s;
-        if (_config.Style == TaskbarWidgetStyle.LiquidGlass && isPill)
-            radius = h * 0.5f;
-
-        bool isFullBleedMedia = _config.Type is TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget;
-        if (isFullBleedMedia)
-        {
-            RenderMediaFrameBackground(_frameBgra, w, h, radius, s);
-        }
-        else
-        {
-            PaintCardSurface(_frameBgra, w, h, radius, s);
-        }
-
-        GCHandle pin = GCHandle.Alloc(_frameBgra, GCHandleType.Pinned);
-        IntPtr bmp = IntPtr.Zero;
         try
         {
-            GdipCreateBitmapFromScan0(w, h, w * 4, 0x000E200B, pin.AddrOfPinnedObject(), out bmp);
-            GdipGetImageGraphicsContext(bmp, out IntPtr g);
+            int w = _winW, h = _winH;
+            float s = (float)_dpiScale;
+            int byteLen = w * h * 4;
+            if (_frameBgra is null || _frameBgra.Length != byteLen)
+                _frameBgra = new byte[byteLen];
+            else
+                Array.Clear(_frameBgra, 0, byteLen);
+
+            bool isPill = _config.IsPillSize;
+            float radius = isPill ? MathF.Min(9f * s, h * 0.5f) : 12f * s;
+            bool isFullBleedMedia = _config.Type is TaskbarWidgetType.PhotoFrame or TaskbarWidgetType.VideoWidget;
+
+            if (isFullBleedMedia)
+            {
+                RenderMediaFrameBackground(_frameBgra, w, h, radius, s);
+            }
+            else if (!_usingDwmGlass)
+            {
+                PaintCardSurface(_frameBgra, w, h, radius, s);
+            }
+            else if (_config.Style == TaskbarWidgetStyle.LiquidGlass)
+            {
+                // Paint delicate top Liquid Glass specular sheen on top of native DWM Acrylic!
+                PaintLiquidGlassSheen(_frameBgra, w, h);
+            }
+
+            GCHandle pin = GCHandle.Alloc(_frameBgra, GCHandleType.Pinned);
+            IntPtr bmp = IntPtr.Zero;
             try
             {
-                GdipSetSmoothingMode(g, 4);
-                GdipSetTextRenderingHint(g, 4);
-                GdipSetPixelOffsetMode(g, 4);
-
-                bool darkText = !_isDark && _config.Style is TaskbarWidgetStyle.VanillaFluent or TaskbarWidgetStyle.SolidMinimal;
-                if (NeedsLiveBackdrop() && _excludeFromCaptureActive)
-                    darkText = _avgBgLum > 0.58f;
-                if (_config.Style == TaskbarWidgetStyle.Transparent)
-                    darkText = !_manager.IsSystemDark();
-
-                uint colPrim = darkText ? 0xEC181A1Fu : 0xF5FFFFFFu;
-                uint colSec = darkText ? 0xB84A4E58u : 0xBCD8E0ECu;
-                uint colAccent = _manager.GetAccentArgb();
-                uint colSubtle = darkText ? 0x1A000000u : 0x24FFFFFFu;
-
-                switch (_config.Type)
+                GdipCreateBitmapFromScan0(w, h, w * 4, 0x000E200B /* 32bppPARGB */, pin.AddrOfPinnedObject(), out bmp);
+                GdipGetImageGraphicsContext(bmp, out IntPtr g);
+                try
                 {
-                    case TaskbarWidgetType.MediaPlayer: DrawMediaPlayer(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
-                    case TaskbarWidgetType.SystemMonitor: DrawSystemMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
-                    case TaskbarWidgetType.DiskMonitor: DrawDiskMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
-                    case TaskbarWidgetType.NetworkMonitor: DrawNetworkMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
-                    case TaskbarWidgetType.ClockWidget: DrawClock(g, w, h, s, isPill, colPrim, colSec); break;
-                    case TaskbarWidgetType.FocusTimer: DrawFocusTimer(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
-                    case TaskbarWidgetType.PhotoFrame:
-                        if (_imageProvider?.HasImage != true) DrawMediaPlaceholder(g, w, h, s, Localizer.T("wid_pick_photo"), colPrim, colSec);
-                        break;
-                    case TaskbarWidgetType.VideoWidget:
-                        if (_videoProvider?.HasVideo != true) DrawMediaPlaceholder(g, w, h, s, Localizer.T("wid_pick_video"), colPrim, colSec);
-                        break;
-                }
-            }
-            finally { GdipDeleteGraphics(g); }
-        }
-        finally
-        {
-            if (bmp != IntPtr.Zero) GdipDisposeImage(bmp);
-            pin.Free();
-        }
+                    GdipSetSmoothingMode(g, 4);
+                    GdipSetTextRenderingHint(g, 4);
+                    GdipSetPixelOffsetMode(g, 4);
 
+                    bool darkText = !_isDark && _config.Style != TaskbarWidgetStyle.Transparent;
+                    if (_config.Style == TaskbarWidgetStyle.Transparent)
+                        darkText = !_isDark;
+
+                    uint colPrim = darkText ? 0xEC181A1Fu : 0xF5FFFFFFu;
+                    uint colSec = darkText ? 0xB84A4E58u : 0xBCD8E0ECu;
+                    uint colAccent = _manager.GetAccentArgb();
+                    uint colSubtle = darkText ? 0x1A000000u : 0x26FFFFFFu;
+
+                    switch (_config.Type)
+                    {
+                        case TaskbarWidgetType.MediaPlayer: DrawMediaPlayer(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
+                        case TaskbarWidgetType.SystemMonitor: DrawSystemMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
+                        case TaskbarWidgetType.DiskMonitor: DrawDiskMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
+                        case TaskbarWidgetType.NetworkMonitor: DrawNetworkMonitor(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
+                        case TaskbarWidgetType.ClockWidget: DrawClock(g, w, h, s, isPill, colPrim, colSec); break;
+                        case TaskbarWidgetType.FocusTimer: DrawFocusTimer(g, w, h, s, isPill, colPrim, colSec, colAccent, colSubtle); break;
+                        case TaskbarWidgetType.PhotoFrame:
+                            if (_imageProvider?.HasImage != true) DrawMediaPlaceholder(g, w, h, s, Localizer.T("wid_pick_photo"), colSec);
+                            break;
+                        case TaskbarWidgetType.VideoWidget:
+                            if (_videoProvider?.HasVideo != true) DrawMediaPlaceholder(g, w, h, s, Localizer.T("wid_pick_video"), colSec);
+                            break;
+                    }
+                }
+                finally { GdipDeleteGraphics(g); }
+            }
+            finally
+            {
+                if (bmp != IntPtr.Zero) GdipDisposeImage(bmp);
+                pin.Free();
+            }
+
+            if (_usingDwmGlass)
+            {
+                CommitToDwmWindow(w, h, byteLen);
+            }
+            else
+            {
+                CommitToLayeredWindow(w, h, byteLen);
+            }
+        }
+        catch { }
+    }
+
+    private void CommitToDwmWindow(int w, int h, int byteLen)
+    {
+        IntPtr hdc = GetDC(_hwnd);
+        if (hdc == IntPtr.Zero) return;
+        try
+        {
+            EnsureDib(hdc, w, h);
+            if (_dibBmp == IntPtr.Zero || _dibBits == IntPtr.Zero) return;
+            Marshal.Copy(_frameBgra!, 0, _dibBits, byteLen);
+            BitBlt(hdc, 0, 0, w, h, _memDc, 0, 0, SRCCOPY);
+        }
+        finally { ReleaseDC(_hwnd, hdc); }
+    }
+
+    private void CommitToLayeredWindow(int w, int h, int byteLen)
+    {
         byte globalAlpha = (byte)Math.Clamp((int)Math.Round(_config.Opacity * 255.0), 38, 255);
         IntPtr screenDc = GetDC(IntPtr.Zero);
+        if (screenDc == IntPtr.Zero) return;
         try
         {
             EnsureDib(screenDc, w, h);
             if (_dibBmp == IntPtr.Zero || _dibBits == IntPtr.Zero) return;
-            Marshal.Copy(_frameBgra, 0, _dibBits, byteLen);
+            Marshal.Copy(_frameBgra!, 0, _dibBits, byteLen);
             var ptDst = new POINT { X = _winX, Y = _winY };
             var size = new SIZE { cx = w, cy = h };
             var ptSrc = new POINT();
@@ -408,6 +562,23 @@ public sealed class NativeWidgetWindow : IDisposable
             UpdateLayeredWindow(_hwnd, screenDc, ref ptDst, ref size, _memDc, ref ptSrc, 0, ref blend, 2);
         }
         finally { ReleaseDC(IntPtr.Zero, screenDc); }
+    }
+
+    private static void PaintLiquidGlassSheen(byte[] dst, int w, int h)
+    {
+        int topBand = Math.Max(4, h / 2);
+        for (int y = 0; y < topBand; y++)
+        {
+            float t = 1f - (float)y / topBand;
+            byte a = (byte)Math.Clamp((int)MathF.Round(t * t * 34f), 0, 48);
+            if (a == 0) continue;
+            int row = y * w * 4;
+            for (int x = 0; x < w; x++)
+            {
+                int i = row + x * 4;
+                dst[i] = a; dst[i + 1] = a; dst[i + 2] = a; dst[i + 3] = a;
+            }
+        }
     }
 
     private void RenderMediaFrameBackground(byte[] dst, int w, int h, float radius, float s)
@@ -431,14 +602,11 @@ public sealed class NativeWidgetWindow : IDisposable
             return;
         }
 
-        // Cover-crop scaling with pixel-perfect rounded SDF clip + subtle glass rim
         float cx = w * 0.5f, cy = h * 0.5f;
         float hx = w * 0.5f - radius, hy = h * 0.5f - radius;
         float scale = Math.Max((float)w / sw, (float)h / sh);
-        float cropW = w / scale;
-        float cropH = h / scale;
-        float offX = (sw - cropW) * 0.5f;
-        float offY = (sh - cropH) * 0.5f;
+        float cropW = w / scale, cropH = h / scale;
+        float offX = (sw - cropW) * 0.5f, offY = (sh - cropH) * 0.5f;
         bool glassRim = _config.Style is TaskbarWidgetStyle.LiquidGlass or TaskbarWidgetStyle.FrostedBlur;
 
         for (int y = 0; y < h; y++)
@@ -459,9 +627,9 @@ public sealed class NativeWidgetWindow : IDisposable
                 int si = (sy * sw + sx) * 4;
                 float b = src[si] / 255f, g = src[si + 1] / 255f, r = src[si + 2] / 255f;
 
-                if (glassRim && -sdf < 2.2f * s)
+                if (glassRim && -sdf < 2.0f * s)
                 {
-                    float rim = (1f - (-sdf) / (2.2f * s)) * 0.34f;
+                    float rim = (1f - (-sdf) / (2.0f * s)) * 0.32f;
                     r = ColorMath.Clamp01(r + rim);
                     g = ColorMath.Clamp01(g + rim);
                     b = ColorMath.Clamp01(b + rim);
@@ -480,52 +648,34 @@ public sealed class NativeWidgetWindow : IDisposable
     {
         float cx = w * 0.5f, cy = h * 0.5f;
         float hx = w * 0.5f - radius, hy = h * 0.5f - radius;
-
         bool dark = _isDark;
-        float baseR, baseG, baseB, baseA;
-        float rimAlpha;
-        bool useLive = NeedsLiveBackdrop() && _blurredBg is not null && _bgBufW == w && _bgBufH == h;
-        bool isLiquid = _config.Style == TaskbarWidgetStyle.LiquidGlass;
+        float baseR, baseG, baseB, baseA, rimAlpha;
 
         switch (_config.Style)
         {
             case TaskbarWidgetStyle.Transparent:
                 baseR = dark ? 0.08f : 1f; baseG = dark ? 0.09f : 1f; baseB = dark ? 0.12f : 1f;
-                baseA = 0.08f; // practically invisible, subtle hover sheen & legible text
-                rimAlpha = 0.10f;
+                baseA = 0.06f;
+                rimAlpha = 0.12f;
                 break;
             case TaskbarWidgetStyle.SolidMinimal:
                 baseR = dark ? 0.11f : 0.96f; baseG = dark ? 0.12f : 0.965f; baseB = dark ? 0.14f : 0.975f;
                 baseA = 0.96f;
                 rimAlpha = dark ? 0.16f : 0.12f;
                 break;
-            case TaskbarWidgetStyle.FrostedBlur:
-                baseR = dark ? 0.08f : 0.96f; baseG = dark ? 0.09f : 0.97f; baseB = dark ? 0.13f : 0.99f;
-                baseA = dark ? 0.42f : 0.54f;
-                rimAlpha = dark ? 0.24f : 0.30f;
-                break;
-            case TaskbarWidgetStyle.LiquidGlass:
-                baseR = dark ? 0.06f : 1.0f; baseG = dark ? 0.08f : 0.99f; baseB = dark ? 0.13f : 0.98f;
-                baseA = dark ? 0.24f : 0.40f;
-                rimAlpha = dark ? 0.46f : 0.50f;
-                break;
             default: // VanillaFluent
                 baseR = dark ? 0.14f : 0.94f; baseG = dark ? 0.15f : 0.95f; baseB = dark ? 0.17f : 0.97f;
-                baseA = dark ? 0.80f : 0.82f;
+                baseA = dark ? 0.80f : 0.84f;
                 rimAlpha = dark ? 0.16f : 0.18f;
                 break;
         }
 
-        // Optional custom tint blend
         if (!string.IsNullOrWhiteSpace(_config.CustomTintHex) && ColorMath.TryParseHex(_config.CustomTintHex, out byte tr, out byte tg, out byte tb))
         {
             baseR = baseR * 0.55f + (tr / 255f) * 0.45f;
             baseG = baseG * 0.55f + (tg / 255f) * 0.45f;
             baseB = baseB * 0.55f + (tb / 255f) * 0.45f;
         }
-
-        float bevelW = 8f * s;
-        float refrPx = isLiquid ? 4.8f * s : 0f;
 
         for (int y = 0; y < h; y++)
         {
@@ -540,54 +690,17 @@ public sealed class NativeWidgetWindow : IDisposable
                 float cov = ColorMath.Clamp01(0.5f - sdf / 1.15f);
                 if (cov <= 0.002f) continue;
 
-                float dIn = -sdf;
-                float cr, cg, cb, outA;
-
-                if (useLive)
-                {
-                    float nx = 0f, ny = 0f;
-                    if (isLiquid)
-                    {
-                        if (ox > 0f || oy > 0f) { float len = MathF.Sqrt(ox * ox + oy * oy); nx = MathF.Sign(x - cx) * (ox / len); ny = MathF.Sign(y - cy) * (oy / len); }
-                        else if (dx > dy) nx = MathF.Sign(x - cx);
-                        else ny = MathF.Sign(y - cy);
-                    }
-                    float u = ColorMath.Clamp01(1f - dIn / bevelW);
-                    float lens = u * u;
-                    int sx = Math.Clamp((int)MathF.Round(x - nx * refrPx * lens), 0, w - 1);
-                    int sy = Math.Clamp((int)MathF.Round(y - ny * refrPx * lens), 0, h - 1);
-                    int bi = (sy * w + sx) * 4;
-
-                    float bgR = _blurredBg![bi], bgG = _blurredBg[bi + 1], bgB = _blurredBg[bi + 2];
-                    if (isLiquid && _sharpBg is not null)
-                    {
-                        float mix = lens * 0.30f;
-                        bgR = bgR * (1f - mix) + _sharpBg[bi] * mix;
-                        bgG = bgG * (1f - mix) + _sharpBg[bi + 1] * mix;
-                        bgB = bgB * (1f - mix) + _sharpBg[bi + 2] * mix;
-                    }
-
-                    cr = bgR * (1f - baseA) + baseR * baseA;
-                    cg = bgG * (1f - baseA) + baseG * baseA;
-                    cb = bgB * (1f - baseA) + baseB * baseA;
-                    outA = cov;
-                }
-                else
-                {
-                    cr = baseR; cg = baseG; cb = baseB;
-                    outA = baseA * cov;
-                }
-
-                // Hairline specular / border rim
-                float edgeBand = ColorMath.Clamp01(1f - dIn / (1.15f * s));
+                float cr = baseR, cg = baseG, cb = baseB;
+                float outA = baseA * cov;
+                float edgeBand = ColorMath.Clamp01(1f - (-sdf) / (1.15f * s));
                 if (edgeBand > 0.01f)
                 {
                     float rimBoost = edgeBand * rimAlpha;
-                    if (!dark && _config.Style is TaskbarWidgetStyle.VanillaFluent or TaskbarWidgetStyle.SolidMinimal)
+                    if (!dark && _config.Style != TaskbarWidgetStyle.Transparent)
                     {
-                        cr = Math.Max(0, cr - rimBoost * 0.55f);
-                        cg = Math.Max(0, cg - rimBoost * 0.55f);
-                        cb = Math.Max(0, cb - rimBoost * 0.55f);
+                        cr = Math.Max(0, cr - rimBoost * 0.5f);
+                        cg = Math.Max(0, cg - rimBoost * 0.5f);
+                        cb = Math.Max(0, cb - rimBoost * 0.5f);
                     }
                     else
                     {
@@ -596,15 +709,6 @@ public sealed class NativeWidgetWindow : IDisposable
                         cb = ColorMath.Clamp01(cb + rimBoost);
                     }
                     outA = Math.Max(outA, edgeBand * rimAlpha * cov);
-                }
-
-                // Subtle top sheen on Liquid Glass
-                if (isLiquid && useLive)
-                {
-                    float sheen = (1f - (float)y / h) * 0.06f;
-                    cr = ColorMath.Clamp01(cr + sheen);
-                    cg = ColorMath.Clamp01(cg + sheen);
-                    cb = ColorMath.Clamp01(cb + sheen);
                 }
 
                 int pi = (row + x) * 4;
@@ -622,29 +726,29 @@ public sealed class NativeWidgetWindow : IDisposable
     {
         var m = _manager.Media.Current;
         string title = m.HasSession ? m.Title : Localizer.T("wid_no_media");
-        string artist = m.HasSession ? (string.IsNullOrWhiteSpace(m.Artist) ? "Playing" : m.Artist) : "Spotify · YouTube · Media";
+        string artist = m.HasSession ? (string.IsNullOrWhiteSpace(m.Artist) ? "Playing" : m.Artist) : "Spotify · YouTube";
 
         if (isPill)
         {
-            float pad = 5f * s;
-            float artSize = h - pad * 2;
-            DrawThumbnailOrMusicGlyph(g, m, pad, pad, artSize, 6f * s, colAccent);
+            float pad = 4f * s;
+            float artSize = Math.Max(18f, h - pad * 2);
+            DrawThumbnailOrMusicGlyph(g, m, pad, pad, artSize, 5f * s, colAccent);
 
             bool showLike = m.IsSpotify && _config.Size == TaskbarWidgetSize.WidePill;
             int btnCount = showLike ? 4 : 3;
-            float btnSz = 22f * s;
-            float rightZoneW = btnCount * btnSz + 6f * s;
-            float textX = pad + artSize + 8f * s;
-            float textW = Math.Max(20f, w - textX - rightZoneW);
+            float btnSz = Math.Min(21f * s, h - 6f * s);
+            float rightZoneW = btnCount * btnSz + 4f * s;
+            float textX = pad + artSize + 7f * s;
+            float textW = Math.Max(18f, w - textX - rightZoneW);
 
-            if (_config.Size == TaskbarWidgetSize.CompactPill)
+            if (_config.Size == TaskbarWidgetSize.CompactPill || h < 34f * s)
             {
                 DrawText(g, title, _fontSub, new RECTF(textX, 0, textW, h), colPrim, _sfLeft);
             }
             else
             {
-                DrawText(g, title, _fontTitle, new RECTF(textX, 3f * s, textW, h * 0.50f), colPrim, _sfLeft);
-                DrawText(g, artist, _fontSub, new RECTF(textX, h * 0.48f, textW, h * 0.42f), colSec, _sfLeft);
+                DrawText(g, title, _fontTitle, new RECTF(textX, 2f * s, textW, h * 0.50f), colPrim, _sfLeft);
+                DrawText(g, artist, _fontSub, new RECTF(textX, h * 0.46f, textW, h * 0.44f), colSec, _sfLeft);
             }
 
             float bx = w - rightZoneW;
@@ -652,37 +756,35 @@ public sealed class NativeWidgetWindow : IDisposable
             DrawIconBtn(g, bx, by, btnSz, 0, colPrim, colSubtle, s); bx += btnSz;
             DrawPlayPauseBtn(g, bx, by, btnSz, m.IsPlaying, 1, colPrim, colSubtle, s); bx += btnSz;
             DrawIconBtn(g, bx, by, btnSz, 2, colPrim, colSubtle, s); bx += btnSz;
-            if (showLike) DrawHeartBtn(g, bx, by, btnSz, 3, colAccent, colSubtle, s);
+            if (showLike) DrawHeartBtn(g, bx, by, btnSz, 3, colSubtle, s);
             return;
         }
 
-        // Square / Rectangle / Large cards
         if (_config.Size == TaskbarWidgetSize.Square)
         {
-            float pad = 10f * s;
+            float pad = 8f * s;
             float artSz = w - pad * 2;
-            DrawThumbnailOrMusicGlyph(g, m, pad, pad, artSz, 11f * s, colAccent);
-            // Bottom frosted strip with play/pause + title
-            FillRoundRect(g, pad, h - 36f * s, artSz, 28f * s, 9f * s, 0xA812141Au);
-            DrawText(g, title, _fontSmall, new RECTF(pad + 8f * s, h - 36f * s, artSz - 36f * s, 28f * s), 0xFFFFFFFFu, _sfLeft);
-            DrawPlayPauseBtn(g, w - pad - 26f * s, h - 33f * s, 22f * s, m.IsPlaying, 1, 0xFFFFFFFFu, 0x33FFFFFFu, s);
+            DrawThumbnailOrMusicGlyph(g, m, pad, pad, artSz, 10f * s, colAccent);
+            FillRoundRect(g, pad, h - 34f * s, artSz, 26f * s, 8f * s, 0xB812141Au);
+            DrawText(g, title, _fontSmall, new RECTF(pad + 7f * s, h - 34f * s, artSz - 34f * s, 26f * s), 0xFFFFFFFFu, _sfLeft);
+            DrawPlayPauseBtn(g, w - pad - 24f * s, h - 31f * s, 20f * s, m.IsPlaying, 1, 0xFFFFFFFFu, 0x33FFFFFFu, s);
             return;
         }
 
-        float p = 12f * s;
+        float p = 10f * s;
         float artS = h - p * 2;
-        DrawThumbnailOrMusicGlyph(g, m, p, p, artS, 12f * s, colAccent);
-        float tx = p + artS + 12f * s;
+        DrawThumbnailOrMusicGlyph(g, m, p, p, artS, 10f * s, colAccent);
+        float tx = p + artS + 10f * s;
         float tw = w - tx - p;
-        DrawText(g, title, _fontTitle, new RECTF(tx, p + 4f * s, tw, 22f * s), colPrim, _sfLeft);
-        DrawText(g, artist, _fontSub, new RECTF(tx, p + 25f * s, tw, 18f * s), colSec, _sfLeft);
+        DrawText(g, title, _fontTitle, new RECTF(tx, p + 2f * s, tw, 20f * s), colPrim, _sfLeft);
+        DrawText(g, artist, _fontSub, new RECTF(tx, p + 21f * s, tw, 17f * s), colSec, _sfLeft);
 
-        float ctrlY = h - p - 28f * s;
-        float cSz = 26f * s;
+        float ctrlY = h - p - 26f * s;
+        float cSz = 24f * s;
         DrawIconBtn(g, tx, ctrlY, cSz, 0, colPrim, colSubtle, s);
-        DrawPlayPauseBtn(g, tx + 32f * s, ctrlY, cSz, m.IsPlaying, 1, colPrim, colSubtle, s);
-        DrawIconBtn(g, tx + 64f * s, ctrlY, cSz, 2, colPrim, colSubtle, s);
-        if (m.IsSpotify) DrawHeartBtn(g, tx + 96f * s, ctrlY, cSz, 3, colAccent, colSubtle, s);
+        DrawPlayPauseBtn(g, tx + 30f * s, ctrlY, cSz, m.IsPlaying, 1, colPrim, colSubtle, s);
+        DrawIconBtn(g, tx + 60f * s, ctrlY, cSz, 2, colPrim, colSubtle, s);
+        if (m.IsSpotify) DrawHeartBtn(g, tx + 90f * s, ctrlY, cSz, 3, colSubtle, s);
     }
 
     private void DrawSystemMonitor(IntPtr g, int w, int h, float s, bool isPill, uint colPrim, uint colSec, uint colAccent, uint colSubtle)
@@ -692,33 +794,34 @@ public sealed class NativeWidgetWindow : IDisposable
         {
             if (_config.Size == TaskbarWidgetSize.CompactPill)
             {
-                DrawText(g, $"CPU {t.CpuPercent:0}%  ·  {t.RamPercent:0}%", _fontSmall, new RECTF(10f * s, 0, w - 20f * s, h), colPrim, _sfCenter);
+                DrawText(g, $"CPU {t.CpuPercent:0}% · {t.RamPercent:0}%", _fontSmall, new RECTF(8f * s, 0, w - 16f * s, h), colPrim, _sfCenter);
             }
             else
             {
-                DrawText(g, $"CPU {t.CpuPercent:0}%", _fontSmall, new RECTF(10f * s, 2f * s, w * 0.44f, 16f * s), colPrim, _sfLeft);
-                DrawBar(g, 10f * s, 21f * s, w * 0.40f, 5f * s, t.CpuPercent / 100f, colAccent, colSubtle);
-                DrawText(g, $"RAM {t.RamPercent:0}%", _fontSmall, new RECTF(w * 0.52f, 2f * s, w * 0.44f, 16f * s), colPrim, _sfLeft);
-                DrawBar(g, w * 0.52f, 21f * s, w * 0.40f, 5f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
+                float barY = h * 0.62f;
+                DrawText(g, $"CPU {t.CpuPercent:0}%", _fontSmall, new RECTF(9f * s, h * 0.12f, w * 0.44f, h * 0.42f), colPrim, _sfLeft);
+                DrawBar(g, 9f * s, barY, w * 0.39f, 4.5f * s, t.CpuPercent / 100f, colAccent, colSubtle);
+                DrawText(g, $"RAM {t.RamPercent:0}%", _fontSmall, new RECTF(w * 0.52f, h * 0.12f, w * 0.44f, h * 0.42f), colPrim, _sfLeft);
+                DrawBar(g, w * 0.52f, barY, w * 0.39f, 4.5f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
             }
             return;
         }
 
-        float p = 12f * s;
+        float p = 10f * s;
         DrawText(g, "SYSTEM", _fontSmall, new RECTF(p, p - 2f * s, w - p * 2, 14f * s), colSec, _sfLeft);
-        DrawText(g, $"{t.CpuPercent:0}%", _fontBig, new RECTF(p, p + 12f * s, w * 0.5f, 26f * s), colPrim, _sfLeft);
-        DrawText(g, $"CPU", _fontSmall, new RECTF(p + 52f * s, p + 19f * s, 40f * s, 16f * s), colSec, _sfLeft);
+        DrawText(g, $"{t.CpuPercent:0}%", _fontBig, new RECTF(p, p + 12f * s, w * 0.5f, 24f * s), colPrim, _sfLeft);
+        DrawText(g, "CPU", _fontSmall, new RECTF(p + 48f * s, p + 18f * s, 36f * s, 16f * s), colSec, _sfLeft);
 
         if (_config.Size != TaskbarWidgetSize.Square)
         {
-            DrawSparkline(g, p, p + 42f * s, w - p * 2, 24f * s, t.CpuHistory, colAccent);
-            DrawText(g, $"RAM  {t.RamUsedGb:0.0} / {t.RamTotalGb:0.0} GB ({t.RamPercent:0}%)", _fontSmall, new RECTF(p, h - p - 22f * s, w - p * 2, 14f * s), colSec, _sfLeft);
-            DrawBar(g, p, h - p - 6f * s, w - p * 2, 5f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
+            DrawSparkline(g, p, p + 38f * s, w - p * 2, 20f * s, t.CpuHistory, colAccent);
+            DrawText(g, $"RAM {t.RamUsedGb:0.0}/{t.RamTotalGb:0.0} GB ({t.RamPercent:0}%)", _fontSmall, new RECTF(p, h - p - 20f * s, w - p * 2, 14f * s), colSec, _sfLeft);
+            DrawBar(g, p, h - p - 5f * s, w - p * 2, 5f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
         }
         else
         {
-            DrawText(g, $"RAM {t.RamPercent:0}%", _fontSmall, new RECTF(p, h - p - 22f * s, w - p * 2, 14f * s), colSec, _sfLeft);
-            DrawBar(g, p, h - p - 6f * s, w - p * 2, 6f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
+            DrawText(g, $"RAM {t.RamPercent:0}%", _fontSmall, new RECTF(p, h - p - 20f * s, w - p * 2, 14f * s), colSec, _sfLeft);
+            DrawBar(g, p, h - p - 5f * s, w - p * 2, 5.5f * s, t.RamPercent / 100f, 0xFF34C759u, colSubtle);
         }
     }
 
@@ -732,38 +835,34 @@ public sealed class NativeWidgetWindow : IDisposable
         string driveLbl = d.Name.TrimEnd('\\');
         if (isPill)
         {
-            if (_config.Size == TaskbarWidgetSize.CompactPill)
-            {
-                DrawText(g, $"{driveLbl} {d.FreeGb:0} GB free", _fontSmall, new RECTF(10f * s, 2f * s, w - 20f * s, 16f * s), colPrim, _sfLeft);
-                DrawBar(g, 10f * s, 21f * s, w - 20f * s, 5f * s, d.UsedRatio, d.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
-            }
-            else
-            {
-                DrawText(g, $"{driveLbl}  {d.UsedGb:0}/{d.TotalGb:0} GB ({d.FreeGb:0} free)", _fontSmall, new RECTF(10f * s, 2f * s, w - 20f * s, 16f * s), colPrim, _sfLeft);
-                DrawBar(g, 10f * s, 21f * s, w - 20f * s, 5f * s, d.UsedRatio, d.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
-            }
+            float barY = h * 0.62f;
+            string lbl = _config.Size == TaskbarWidgetSize.CompactPill
+                ? $"{driveLbl} {d.FreeGb:0} GB free"
+                : $"{driveLbl} {d.UsedGb:0}/{d.TotalGb:0} GB ({d.FreeGb:0} free)";
+            DrawText(g, lbl, _fontSmall, new RECTF(9f * s, h * 0.12f, w - 18f * s, h * 0.42f), colPrim, _sfLeft);
+            DrawBar(g, 9f * s, barY, w - 18f * s, 4.5f * s, d.UsedRatio, d.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
             return;
         }
 
-        float p = 12f * s;
+        float p = 10f * s;
         DrawText(g, "STORAGE", _fontSmall, new RECTF(p, p - 2f * s, w - p * 2, 14f * s), colSec, _sfLeft);
         if (_config.Size == TaskbarWidgetSize.Square)
         {
-            DrawText(g, driveLbl, _fontBig, new RECTF(p, p + 16f * s, w - p * 2, 26f * s), colPrim, _sfLeft);
-            DrawText(g, $"{d.FreeGb:0} GB free", _fontSub, new RECTF(p, p + 44f * s, w - p * 2, 16f * s), colSec, _sfLeft);
-            DrawBar(g, p, h - p - 8f * s, w - p * 2, 7f * s, d.UsedRatio, d.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
+            DrawText(g, driveLbl, _fontBig, new RECTF(p, p + 15f * s, w - p * 2, 24f * s), colPrim, _sfLeft);
+            DrawText(g, $"{d.FreeGb:0} GB free", _fontSub, new RECTF(p, p + 42f * s, w - p * 2, 16f * s), colSec, _sfLeft);
+            DrawBar(g, p, h - p - 7f * s, w - p * 2, 6f * s, d.UsedRatio, d.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
             return;
         }
 
         int showCount = Math.Min(disks.Count, _config.Size == TaskbarWidgetSize.Large ? 3 : 2);
         if (showCount == 0) return;
-        float rowY = p + 18f * s;
-        float rowH = (h - p * 2 - 18f * s) / showCount;
+        float rowY = p + 16f * s;
+        float rowH = (h - p * 2 - 16f * s) / showCount;
         for (int i = 0; i < showCount; i++)
         {
             var di = disks[i];
-            DrawText(g, $"{di.Name.TrimEnd('\\')}  —  {di.FreeGb:0} GB free of {di.TotalGb:0} GB", _fontSmall, new RECTF(p, rowY, w - p * 2, 16f * s), colPrim, _sfLeft);
-            DrawBar(g, p, rowY + 18f * s, w - p * 2, 6f * s, di.UsedRatio, di.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
+            DrawText(g, $"{di.Name.TrimEnd('\\')} — {di.FreeGb:0} GB free / {di.TotalGb:0} GB", _fontSmall, new RECTF(p, rowY, w - p * 2, 15f * s), colPrim, _sfLeft);
+            DrawBar(g, p, rowY + 17f * s, w - p * 2, 5.5f * s, di.UsedRatio, di.UsedRatio > 0.88f ? 0xFFFF453Au : colAccent, colSubtle);
             rowY += rowH;
         }
     }
@@ -778,20 +877,20 @@ public sealed class NativeWidgetWindow : IDisposable
         {
             string line = _config.Size == TaskbarWidgetSize.CompactPill
                 ? (t.HasBattery ? $"↓{SystemTelemetryService.FormatSpeed(t.NetDownBps).Replace(" ", "")} · {t.BatteryPercent}%" : down)
-                : $"{down}  {up}" + (t.HasBattery ? $" · {t.BatteryPercent}%" : "");
-            DrawText(g, line, _fontSmall, new RECTF(10f * s, 0, w - 20f * s, h), colPrim, _sfCenter);
+                : $"{down} {up}" + (t.HasBattery ? $" · {t.BatteryPercent}%" : "");
+            DrawText(g, line, _fontSmall, new RECTF(8f * s, 0, w - 16f * s, h), colPrim, _sfCenter);
             return;
         }
 
-        float p = 12f * s;
+        float p = 10f * s;
         DrawText(g, "NETWORK", _fontSmall, new RECTF(p, p - 2f * s, w - p * 2, 14f * s), colSec, _sfLeft);
-        DrawText(g, down, _fontBig, new RECTF(p, p + 16f * s, w - p * 2, 24f * s), colAccent, _sfLeft);
-        DrawText(g, up, _fontTitle, new RECTF(p, p + 42f * s, w - p * 2, 20f * s), colPrim, _sfLeft);
+        DrawText(g, down, _fontBig, new RECTF(p, p + 15f * s, w - p * 2, 22f * s), colAccent, _sfLeft);
+        DrawText(g, up, _fontTitle, new RECTF(p, p + 38f * s, w - p * 2, 18f * s), colPrim, _sfLeft);
         if (t.HasBattery)
         {
             string bat = $"Battery {t.BatteryPercent}%" + (t.IsCharging ? " ⚡" : "");
-            DrawText(g, bat, _fontSmall, new RECTF(p, h - p - 22f * s, w - p * 2, 14f * s), colSec, _sfLeft);
-            DrawBar(g, p, h - p - 6f * s, w - p * 2, 5f * s, t.BatteryPercent / 100f, t.BatteryPercent < 20 ? 0xFFFF453Au : 0xFF34C759u, colSubtle);
+            DrawText(g, bat, _fontSmall, new RECTF(p, h - p - 20f * s, w - p * 2, 14f * s), colSec, _sfLeft);
+            DrawBar(g, p, h - p - 5f * s, w - p * 2, 5f * s, t.BatteryPercent / 100f, t.BatteryPercent < 20 ? 0xFFFF453Au : 0xFF34C759u, colSubtle);
         }
     }
 
@@ -804,14 +903,14 @@ public sealed class NativeWidgetWindow : IDisposable
         if (isPill)
         {
             if (_config.Size == TaskbarWidgetSize.CompactPill)
-                DrawText(g, time, _fontClockPill, new RECTF(8f * s, 0, w - 16f * s, h), colPrim, _sfCenter);
+                DrawText(g, time, _fontClockPill, new RECTF(6f * s, 0, w - 12f * s, h), colPrim, _sfCenter);
             else
-                DrawText(g, $"{time}  ·  {date}", _fontTitle, new RECTF(10f * s, 0, w - 20f * s, h), colPrim, _sfCenter);
+                DrawText(g, $"{time} · {date}", _fontTitle, new RECTF(8f * s, 0, w - 16f * s, h), colPrim, _sfCenter);
             return;
         }
 
-        DrawText(g, time, _fontClockLarge, new RECTF(10f * s, h * 0.22f, w - 20f * s, 38f * s), colPrim, _sfCenter);
-        DrawText(g, date, _fontSub, new RECTF(10f * s, h * 0.62f, w - 20f * s, 20f * s), colSec, _sfCenter);
+        DrawText(g, time, _fontClockLarge, new RECTF(8f * s, h * 0.22f, w - 16f * s, 34f * s), colPrim, _sfCenter);
+        DrawText(g, date, _fontSub, new RECTF(8f * s, h * 0.62f, w - 16f * s, 18f * s), colSec, _sfCenter);
     }
 
     private void DrawFocusTimer(IntPtr g, int w, int h, float s, bool isPill, uint colPrim, uint colSec, uint colAccent, uint colSubtle)
@@ -824,23 +923,21 @@ public sealed class NativeWidgetWindow : IDisposable
 
         if (isPill)
         {
-            FillRoundRect(g, 11f * s, (h - 7f * s) * 0.5f, 7f * s, 7f * s, 3.5f * s, dotCol);
-            string display = _config.Size == TaskbarWidgetSize.CompactPill ? txt : $"{txt}  ·  {state}";
-            DrawText(g, display, _fontTitle, new RECTF(22f * s, 0, w - 30f * s, h), colPrim, _sfLeft);
+            FillRoundRect(g, 10f * s, (h - 6.5f * s) * 0.5f, 6.5f * s, 6.5f * s, 3.25f * s, dotCol);
+            string display = _config.Size == TaskbarWidgetSize.CompactPill ? txt : $"{txt} · {state}";
+            DrawText(g, display, _fontTitle, new RECTF(21f * s, 0, w - 28f * s, h), colPrim, _sfLeft);
             return;
         }
 
-        float p = 12f * s;
-        DrawText(g, state, _fontSmall, new RECTF(p, p, w - p * 2, 16f * s), dotCol, _sfCenter);
-        DrawText(g, txt, _fontClockLarge, new RECTF(p, h * 0.30f, w - p * 2, 38f * s), colPrim, _sfCenter);
+        float p = 10f * s;
+        DrawText(g, state, _fontSmall, new RECTF(p, p, w - p * 2, 15f * s), dotCol, _sfCenter);
+        DrawText(g, txt, _fontClockLarge, new RECTF(p, h * 0.30f, w - p * 2, 34f * s), colPrim, _sfCenter);
         float progress = 1f - (_focusRemainingSec / MathF.Max(1f, _config.FocusMinutes * 60f));
-        DrawBar(g, p + 8f * s, h - p - 8f * s, w - p * 2 - 16f * s, 5f * s, progress, dotCol, colSubtle);
+        DrawBar(g, p + 6f * s, h - p - 7f * s, w - p * 2 - 12f * s, 5f * s, progress, dotCol, colSubtle);
     }
 
-    private void DrawMediaPlaceholder(IntPtr g, int w, int h, float s, string label, uint colPrim, uint colSec)
-    {
-        DrawText(g, label, _fontSmall, new RECTF(8f * s, 0, w - 16f * s, h), colSec, _sfCenter);
-    }
+    private void DrawMediaPlaceholder(IntPtr g, int w, int h, float s, string label, uint colSec) =>
+        DrawText(g, label, _fontSmall, new RECTF(6f * s, 0, w - 12f * s, h), colSec, _sfCenter);
 
     #endregion
 
@@ -890,7 +987,7 @@ public sealed class NativeWidgetWindow : IDisposable
             float x2 = x + (i + 1) * step, y2 = y + h - ColorMath.Clamp01(values[i + 1] / 100f) * h;
             GdipAddPathLine(path, x1, y1, x2, y2);
         }
-        GdipCreatePen1(col, 1.8f, 2, out IntPtr pen);
+        GdipCreatePen1(col, 1.7f, 2, out IntPtr pen);
         GdipSetPenLineJoin(pen, 2);
         GdipDrawPath(g, pen, path);
         GdipDeletePen(pen);
@@ -900,19 +997,19 @@ public sealed class NativeWidgetWindow : IDisposable
     private void DrawIconBtn(IntPtr g, float x, float y, float sz, int id, uint col, uint hoverBg, float s)
     {
         if (_hoveredBtn == id) FillRoundRect(g, x, y, sz, sz, sz * 0.5f, hoverBg);
-        float cx = x + sz * 0.5f, cy = y + sz * 0.5f, d = 3.8f * s;
+        float cx = x + sz * 0.5f, cy = y + sz * 0.5f, d = 3.6f * s;
         GdipCreateSolidFill(col, out IntPtr br);
-        if (id == 0) // Prev
+        if (id == 0)
         {
             var pts = new[] { new POINTF(cx + d, cy - d), new POINTF(cx - d * 0.5f, cy), new POINTF(cx + d, cy + d) };
             GdipFillPolygon2(g, br, pts, 3);
-            FillRoundRect(g, cx - d * 1.15f, cy - d, 1.6f * s, d * 2, 0.8f * s, col);
+            FillRoundRect(g, cx - d * 1.15f, cy - d, 1.5f * s, d * 2, 0.75f * s, col);
         }
-        else // Next
+        else
         {
             var pts = new[] { new POINTF(cx - d, cy - d), new POINTF(cx + d * 0.5f, cy), new POINTF(cx - d, cy + d) };
             GdipFillPolygon2(g, br, pts, 3);
-            FillRoundRect(g, cx + d * 0.55f, cy - d, 1.6f * s, d * 2, 0.8f * s, col);
+            FillRoundRect(g, cx + d * 0.55f, cy - d, 1.5f * s, d * 2, 0.75f * s, col);
         }
         GdipDeleteBrush(br);
     }
@@ -920,11 +1017,11 @@ public sealed class NativeWidgetWindow : IDisposable
     private void DrawPlayPauseBtn(IntPtr g, float x, float y, float sz, bool playing, int id, uint col, uint hoverBg, float s)
     {
         if (_hoveredBtn == id) FillRoundRect(g, x, y, sz, sz, sz * 0.5f, hoverBg);
-        float cx = x + sz * 0.5f, cy = y + sz * 0.5f, d = 4.4f * s;
+        float cx = x + sz * 0.5f, cy = y + sz * 0.5f, d = 4.1f * s;
         if (playing)
         {
-            FillRoundRect(g, cx - d * 0.72f, cy - d, 2.2f * s, d * 2, 1f * s, col);
-            FillRoundRect(g, cx + d * 0.24f, cy - d, 2.2f * s, d * 2, 1f * s, col);
+            FillRoundRect(g, cx - d * 0.72f, cy - d, 2.1f * s, d * 2, 1f * s, col);
+            FillRoundRect(g, cx + d * 0.24f, cy - d, 2.1f * s, d * 2, 1f * s, col);
         }
         else
         {
@@ -935,15 +1032,15 @@ public sealed class NativeWidgetWindow : IDisposable
         }
     }
 
-    private void DrawHeartBtn(IntPtr g, float x, float y, float sz, int id, uint colAccent, uint hoverBg, float s)
+    private void DrawHeartBtn(IntPtr g, float x, float y, float sz, int id, uint hoverBg, float s)
     {
         if (_hoveredBtn == id) FillRoundRect(g, x, y, sz, sz, sz * 0.5f, hoverBg);
         float cx = x + sz * 0.5f, cy = y + sz * 0.5f;
-        GdipCreatePen1(0xFFE94B6Au, 1.55f * s, 2, out IntPtr pen);
-        GdipDrawEllipse(g, pen, cx - 4.2f * s, cy - 3.6f * s, 4.4f * s, 4.2f * s);
-        GdipDrawEllipse(g, pen, cx - 0.2f * s, cy - 3.6f * s, 4.4f * s, 4.2f * s);
-        GdipDrawLine(g, pen, cx - 3.6f * s, cy + 0.4f * s, cx, cy + 4.4f * s);
-        GdipDrawLine(g, pen, cx + 3.6f * s, cy + 0.4f * s, cx, cy + 4.4f * s);
+        GdipCreatePen1(0xFFE94B6Au, 1.5f * s, 2, out IntPtr pen);
+        GdipDrawEllipse(g, pen, cx - 4.0f * s, cy - 3.4f * s, 4.2f * s, 4.0f * s);
+        GdipDrawEllipse(g, pen, cx - 0.2f * s, cy - 3.4f * s, 4.2f * s, 4.0f * s);
+        GdipDrawLine(g, pen, cx - 3.4f * s, cy + 0.4f * s, cx, cy + 4.1f * s);
+        GdipDrawLine(g, pen, cx + 3.4f * s, cy + 0.4f * s, cx, cy + 4.1f * s);
         GdipDeletePen(pen);
     }
 
@@ -980,110 +1077,19 @@ public sealed class NativeWidgetWindow : IDisposable
 
     #endregion
 
-    #region Live Backdrop Capture (Zero-Alloc Smart Diff)
-
-    private bool CaptureLiveBackdrop(bool force)
-    {
-        int w = _winW, h = _winH;
-        if (w <= 0 || h <= 0 || !NeedsLiveBackdrop()) return false;
-        try
-        {
-            IntPtr screenDc = GetDC(IntPtr.Zero);
-            try
-            {
-                EnsureCaptureGdi(screenDc, w, h);
-                if (_capBmp == IntPtr.Zero) return false;
-                BitBlt(_capDc, 0, 0, w, h, screenDc, _winX, _winY, SRCCOPY);
-
-                int byteLen = w * h * 4;
-                if (_capRaw is null || _capRaw.Length != byteLen) _capRaw = new byte[byteLen];
-                if (_prevCapRaw is null || _prevCapRaw.Length != byteLen) _prevCapRaw = new byte[byteLen];
-
-                var bmi = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
-                GetDIBits(_capDc, _capBmp, 0, (uint)h, _capRaw, ref bmi, 0);
-
-                if (!force && _winX == _lastCapX && _winY == _lastCapY && w == _bgBufW && h == _bgBufH && _capRaw.AsSpan().SequenceEqual(_prevCapRaw.AsSpan()))
-                    return false;
-
-                (_prevCapRaw, _capRaw) = (_capRaw, _prevCapRaw);
-                byte[] bytes = _prevCapRaw;
-                _lastCapX = _winX; _lastCapY = _winY;
-                _bgBufW = w; _bgBufH = h;
-
-                int bw = Math.Max(1, w / 3), bh = Math.Max(1, h / 3);
-                if (_sharpBg is null || _sharpBg.Length != byteLen) _sharpBg = new float[byteLen];
-                if (_blurredBg is null || _blurredBg.Length != byteLen) _blurredBg = new float[byteLen];
-                if (_smallBg is null || _smallBg.Length != bw * bh * 4) _smallBg = new float[bw * bh * 4];
-
-                double lumSum = 0; int lumCnt = 0;
-                for (int y = 0; y < h; y++)
-                {
-                    int row = y * w;
-                    for (int x = 0; x < w; x++)
-                    {
-                        int i = (row + x) * 4;
-                        float b = bytes[i] / 255f, g = bytes[i + 1] / 255f, r = bytes[i + 2] / 255f;
-                        _sharpBg[i] = r; _sharpBg[i + 1] = g; _sharpBg[i + 2] = b; _sharpBg[i + 3] = 1f;
-                        if ((x & 7) == 0 && (y & 7) == 0) { lumSum += r * 0.2126 + g * 0.7152 + b * 0.0722; lumCnt++; }
-                    }
-                }
-                for (int y = 0; y < bh; y++)
-                {
-                    int sy = Math.Min(h - 1, y * 3);
-                    for (int x = 0; x < bw; x++)
-                    {
-                        int si = (sy * w + Math.Min(w - 1, x * 3)) * 4;
-                        int di = (y * bw + x) * 4;
-                        _smallBg[di] = _sharpBg[si]; _smallBg[di + 1] = _sharpBg[si + 1]; _smallBg[di + 2] = _sharpBg[si + 2]; _smallBg[di + 3] = 1f;
-                    }
-                }
-                float sigma = _config.Style == TaskbarWidgetStyle.FrostedBlur ? 5.2f : 4.2f;
-                float[] bs = SignedDistanceField.GaussianBlurRgbaPremul(_smallBg, bw, bh, sigma);
-                for (int y = 0; y < h; y++)
-                {
-                    float fy = (y * (bh - 1f)) / Math.Max(1, h - 1);
-                    int y0 = (int)fy, y1 = Math.Min(bh - 1, y0 + 1);
-                    float ty = fy - y0;
-                    for (int x = 0; x < w; x++)
-                    {
-                        float fx = (x * (bw - 1f)) / Math.Max(1, w - 1);
-                        int x0 = (int)fx, x1 = Math.Min(bw - 1, x0 + 1);
-                        float tx = fx - x0;
-                        int i00 = (y0 * bw + x0) * 4, i10 = (y0 * bw + x1) * 4, i01 = (y1 * bw + x0) * 4, i11 = (y1 * bw + x1) * 4;
-                        int di = (y * w + x) * 4;
-                        for (int c = 0; c < 3; c++)
-                        {
-                            float top = bs[i00 + c] + (bs[i10 + c] - bs[i00 + c]) * tx;
-                            float bot = bs[i01 + c] + (bs[i11 + c] - bs[i01 + c]) * tx;
-                            _blurredBg[di + c] = top + (bot - top) * ty;
-                        }
-                        _blurredBg[di + 3] = 1f;
-                    }
-                }
-                _avgBgLum = lumCnt > 0 ? (float)(lumSum / lumCnt) : 0.25f;
-                return true;
-            }
-            finally { ReleaseDC(IntPtr.Zero, screenDc); }
-        }
-        catch { return false; }
-    }
-
-    #endregion
-
-    #region Input & Context Menu
+    #region Input, Static WndProc & Context Menu
 
     private int HitTestMediaButton(int mx, int my)
     {
         if (_config.Type != TaskbarWidgetType.MediaPlayer) return -1;
         float s = (float)_dpiScale;
         var m = _manager.Media.Current;
-        bool isPill = _config.Size is TaskbarWidgetSize.CompactPill or TaskbarWidgetSize.WidePill;
-        if (isPill)
+        if (_config.IsPillSize)
         {
             bool showLike = m.IsSpotify && _config.Size == TaskbarWidgetSize.WidePill;
             int cnt = showLike ? 4 : 3;
-            float btnSz = 22f * s;
-            float startX = _winW - (cnt * btnSz + 6f * s);
+            float btnSz = Math.Min(21f * s, _winH - 6f * s);
+            float startX = _winW - (cnt * btnSz + 4f * s);
             float by = (_winH - btnSz) * 0.5f;
             if (my < by - 4 || my > by + btnSz + 4 || mx < startX) return -1;
             int idx = (int)((mx - startX) / btnSz);
@@ -1091,28 +1097,55 @@ public sealed class NativeWidgetWindow : IDisposable
         }
         if (_config.Size == TaskbarWidgetSize.Square)
         {
-            float pad = 10f * s;
+            float pad = 8f * s;
             if (mx >= _winW - pad - 28f * s && my >= _winH - 36f * s) return 1;
             return -1;
         }
-        float p = 12f * s, artS = _winH - p * 2, tx = p + artS + 12f * s, ctrlY = _winH - p - 28f * s, cSz = 26f * s;
+        float p = 10f * s, artS = _winH - p * 2, tx = p + artS + 10f * s, ctrlY = _winH - p - 26f * s, cSz = 24f * s;
         if (my < ctrlY - 2 || my > ctrlY + cSz + 2) return -1;
         if (mx >= tx && mx < tx + cSz) return 0;
-        if (mx >= tx + 32f * s && mx < tx + 32f * s + cSz) return 1;
-        if (mx >= tx + 64f * s && mx < tx + 64f * s + cSz) return 2;
-        if (m.IsSpotify && mx >= tx + 96f * s && mx < tx + 96f * s + cSz) return 3;
+        if (mx >= tx + 30f * s && mx < tx + 30f * s + cSz) return 1;
+        if (mx >= tx + 60f * s && mx < tx + 60f * s + cSz) return 2;
+        if (m.IsSpotify && mx >= tx + 90f * s && mx < tx + 90f * s + cSz) return 3;
         return -1;
     }
 
-    private IntPtr WindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+    private static IntPtr StaticWindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if (Instances.TryGetValue(hWnd, out var win) && !win._disposed)
+            {
+                return win.InstanceWindowProc(hWnd, msg, wParam, lParam);
+            }
+        }
+        catch { }
+        return DefWindowProc(hWnd, msg, wParam, lParam);
+    }
+
+    private IntPtr InstanceWindowProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
         switch (msg)
         {
+            case WM_PAINT:
+                if (_usingDwmGlass)
+                {
+                    BeginPaint(hWnd, out var ps);
+                    if (_frameBgra is not null && _dibBmp != IntPtr.Zero && _memDc != IntPtr.Zero)
+                    {
+                        IntPtr hdc = ps.hdc;
+                        if (hdc != IntPtr.Zero) BitBlt(hdc, 0, 0, _winW, _winH, _memDc, 0, 0, SRCCOPY);
+                    }
+                    EndPaint(hWnd, ref ps);
+                    return IntPtr.Zero;
+                }
+                break;
+
+            case WM_ERASEBKGND:
+                return (IntPtr)1;
+
             case WM_TIMER:
-                int id = wParam.ToInt32();
-                if (id == TIMER_LIVE_BG && !_dragging && CaptureLiveBackdrop(force: false))
-                    RenderAndCommit();
-                else if (id == TIMER_ANIM && _imageProvider?.AdvanceIfNeeded() == true)
+                if (wParam.ToInt32() == TIMER_ANIM && _imageProvider?.AdvanceIfNeeded() == true)
                     RenderAndCommit();
                 return IntPtr.Zero;
 
@@ -1122,8 +1155,10 @@ public sealed class NativeWidgetWindow : IDisposable
                     GetCursorPos(out var cur);
                     _winX = _dragStartWinX + (cur.X - _dragStartCursor.X);
                     _winY = _dragStartWinY + (cur.Y - _dragStartCursor.Y);
-                    if (NeedsLiveBackdrop()) CaptureLiveBackdrop(force: true);
-                    RenderAndCommit();
+                    if (_usingDwmGlass)
+                        SetWindowPos(_hwnd, _manager.AlwaysOnTop ? HWND_TOPMOST : HWND_NOTOPMOST, _winX, _winY, _winW, _winH, SWP_NOACTIVATE);
+                    else
+                        CommitToLayeredWindow(_winW, _winH, _winW * _winH * 4);
                 }
                 else
                 {
@@ -1226,8 +1261,7 @@ public sealed class NativeWidgetWindow : IDisposable
                     RenderAndCommit();
                     break;
                 case CMD_RESET_POS:
-                    _config.Anchor = _config.Size is TaskbarWidgetSize.CompactPill or TaskbarWidgetSize.WidePill
-                        ? TaskbarWidgetAnchor.TaskbarLeft : TaskbarWidgetAnchor.AboveRight;
+                    _config.Anchor = _config.IsPillSize ? TaskbarWidgetAnchor.TaskbarLeft : TaskbarWidgetAnchor.AboveRight;
                     _manager.SaveQuiet();
                     _manager.RepositionAll();
                     break;
@@ -1245,9 +1279,9 @@ public sealed class NativeWidgetWindow : IDisposable
 
     #region GDI & Dispose
 
-    private void EnsureDib(IntPtr screenDc, int w, int h)
+    private void EnsureDib(IntPtr hdc, int w, int h)
     {
-        if (_memDc == IntPtr.Zero) _memDc = CreateCompatibleDC(screenDc);
+        if (_memDc == IntPtr.Zero) _memDc = CreateCompatibleDC(hdc);
         if (_dibBmp != IntPtr.Zero && _dibW == w && _dibH == h) return;
         ReleaseDibBitmapOnly();
         var bmi = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
@@ -1262,53 +1296,15 @@ public sealed class NativeWidgetWindow : IDisposable
         _dibOldBmp = _dibBmp = _dibBits = IntPtr.Zero; _dibW = _dibH = 0;
     }
 
-    private void EnsureCaptureGdi(IntPtr screenDc, int w, int h)
-    {
-        if (_capDc == IntPtr.Zero) _capDc = CreateCompatibleDC(screenDc);
-        if (_capBmp != IntPtr.Zero && _capBmpW == w && _capBmpH == h) return;
-        ReleaseCaptureBitmapOnly();
-        _capBmp = CreateCompatibleBitmap(screenDc, w, h);
-        if (_capBmp != IntPtr.Zero) { _capOldBmp = SelectObject(_capDc, _capBmp); _capBmpW = w; _capBmpH = h; }
-    }
-
-    private void ReleaseCaptureBitmapOnly()
-    {
-        if (_capOldBmp != IntPtr.Zero && _capDc != IntPtr.Zero) SelectObject(_capDc, _capOldBmp);
-        if (_capBmp != IntPtr.Zero) DeleteObject(_capBmp);
-        _capOldBmp = _capBmp = IntPtr.Zero; _capBmpW = _capBmpH = 0;
-    }
-
-    private void ReleaseCaptureGdi()
-    {
-        ReleaseCaptureBitmapOnly();
-        if (_capDc != IntPtr.Zero) { DeleteDC(_capDc); _capDc = IntPtr.Zero; }
-    }
-
-    private void ReleaseBackdropBuffers()
-    {
-        _capRaw = _prevCapRaw = null;
-        _sharpBg = _smallBg = _blurredBg = null;
-        _bgBufW = _bgBufH = 0;
-    }
-
-    private static double GetSystemDpiScale()
-    {
-        try { return GetDpiForSystem() / 96.0; } catch { return 1.0; }
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        StopLiveBgTimer();
-        if (_animTimerActive && _hwnd != IntPtr.Zero) { KillTimer(_hwnd, TIMER_ANIM); _animTimerActive = false; }
         _imageProvider?.Dispose();
         _videoProvider?.Dispose();
-        ReleaseBackdropBuffers();
-        ReleaseCaptureGdi();
+        DestroyNativeWindow();
         ReleaseDibBitmapOnly();
         if (_memDc != IntPtr.Zero) { DeleteDC(_memDc); _memDc = IntPtr.Zero; }
-        if (_hwnd != IntPtr.Zero) { DestroyWindow(_hwnd); _hwnd = IntPtr.Zero; }
         foreach (var f in new[] { _fontTitle, _fontSub, _fontBig, _fontSmall, _fontClockLarge, _fontClockPill })
             if (f != IntPtr.Zero) GdipDeleteFont(f);
         foreach (var sf in new[] { _sfLeft, _sfCenter, _sfRight })
@@ -1317,13 +1313,14 @@ public sealed class NativeWidgetWindow : IDisposable
 
     #endregion
 
-    #region Win32 / GDI+ Interop
+    #region Win32 / DWM / GDI+ Interop
 
     private const int WS_POPUP = unchecked((int)0x80000000);
     private const int WS_EX_TOPMOST = 0x00000008;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int SW_HIDE = 0;
     private const int SW_SHOWNOACTIVATE = 4;
     private const int SRCCOPY = 0x00CC0020;
     private const uint SWP_NOSIZE = 0x0001;
@@ -1332,6 +1329,8 @@ public sealed class NativeWidgetWindow : IDisposable
     private static readonly IntPtr HWND_TOPMOST = (IntPtr)(-1);
     private static readonly IntPtr HWND_NOTOPMOST = (IntPtr)(-2);
 
+    private const uint WM_PAINT = 0x000F;
+    private const uint WM_ERASEBKGND = 0x0014;
     private const uint WM_TIMER = 0x0113;
     private const uint WM_MOUSEMOVE = 0x0200;
     private const uint WM_LBUTTONDOWN = 0x0201;
@@ -1344,9 +1343,22 @@ public sealed class NativeWidgetWindow : IDisposable
     [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct POINTF(float x, float y) { public float X = x, Y = y; }
     [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct RECTF(float x, float y, float w, float h) { public float X = x, Y = y, Width = w, Height = h; }
     [StructLayout(LayoutKind.Sequential)] private struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
     [StructLayout(LayoutKind.Sequential)] private struct BITMAPINFOHEADER { public uint biSize; public int biWidth, biHeight; public ushort biPlanes, biBitCount; public uint biCompression, biSizeImage; public int biXPelsPerMeter, biYPelsPerMeter; public uint biClrUsed, biClrImportant; }
+    [StructLayout(LayoutKind.Sequential)] private struct MARGINS { public int Left, Right, Top, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct ACCENT_POLICY { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
+    [StructLayout(LayoutKind.Sequential)] private struct WCA_DATA { public int Attribute; public IntPtr Data; public int SizeOfData; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PAINTSTRUCT
+    {
+        public IntPtr hdc;
+        public int fErase;
+        public RECT rcPaint;
+        public int fRestore, fIncUpdate;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] rgbReserved;
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
@@ -1354,7 +1366,6 @@ public sealed class NativeWidgetWindow : IDisposable
     [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int c);
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
@@ -1362,26 +1373,28 @@ public sealed class NativeWidgetWindow : IDisposable
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr i, IntPtr n);
-    [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
     [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr h, nint id, uint ms, IntPtr fn);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr h, nint id);
-    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr h, uint a);
     [DllImport("user32.dll")] private static extern bool MessageBeep(uint type);
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("user32.dll")] private static extern IntPtr BeginPaint(IntPtr h, out PAINTSTRUCT ps);
+    [DllImport("user32.dll")] private static extern bool EndPaint(IntPtr h, ref PAINTSTRUCT ps);
     [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, ref POINT ptDst, ref SIZE sz, IntPtr src, ref POINT ptSrc, uint key, ref BLENDFUNCTION bf, uint flags);
+    [DllImport("user32.dll")] private static extern int SetWindowCompositionAttribute(IntPtr h, ref WCA_DATA data);
+    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int sz);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref uint val, int sz);
     [DllImport("user32.dll")] private static extern IntPtr CreatePopupMenu();
     [DllImport("user32.dll")] private static extern bool DestroyMenu(IntPtr m);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool AppendMenu(IntPtr m, uint f, uint id, string? t);
     [DllImport("user32.dll")] private static extern uint TrackPopupMenu(IntPtr m, uint f, int x, int y, int r, IntPtr h, IntPtr pr);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
-    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFOHEADER bmi, uint u, out IntPtr bits, IntPtr s, uint o);
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
     [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr d, int x, int y, int cx, int cy, IntPtr s, int sx, int sy, int rop);
-    [DllImport("gdi32.dll")] private static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint st, uint cl, byte[] b, ref BITMAPINFOHEADER bmi, uint u);
 
     [DllImport("gdiplus.dll")] private static extern int GdipCreateFont(IntPtr ff, float sz, int st, int unit, out IntPtr f);
     [DllImport("gdiplus.dll")] private static extern int GdipDeleteFont(IntPtr f);

@@ -8,8 +8,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Graphics;
+using WindowsCustomizer.App.Launchpad;
 using WindowsCustomizer.App.Views;
 using WindowsCustomizer.App.Widgets;
+using WindowsCustomizer.Core.Launchpad;
 using WindowsCustomizer.Core.Localization;
 using WindowsCustomizer.Core.Models;
 using WindowsCustomizer.Core.Spotlight;
@@ -23,7 +25,9 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private readonly IntPtr _hwnd;
     private readonly SpotlightHotkeyService _spotlightHotkey = new();
+    private readonly LaunchpadHotkeyService _launchpadHotkey = new();
     private NativeGlassSpotlight? _spotlightWindow;
+    private NativeLaunchpadWindow? _launchpadWindow;
     private WidgetManagerService? _widgetManager;
     private DispatcherTimer? _bannerTimer;
 
@@ -67,6 +71,12 @@ public sealed partial class MainWindow : Window
         _widgetManager = new WidgetManagerService(_services, DispatcherQueue);
         _widgetManager.Initialize();
 
+        _launchpadHotkey.HotkeyPressed += (_, _) => DispatcherQueue.TryEnqueue(ToggleLaunchpad);
+        if (_services.Settings.EnableLaunchpad)
+        {
+            ConfigureLaunchpad(true, _services.Settings.LaunchpadHotkey);
+        }
+
         // Default to Home page
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo("home");
@@ -104,13 +114,48 @@ public sealed partial class MainWindow : Window
         _spotlightHotkey.Dispose();
         _spotlightWindow?.Dispose();
         _spotlightWindow = null;
+        _launchpadHotkey.Dispose();
+        _launchpadWindow?.Dispose();
+        _launchpadWindow = null;
         _widgetManager?.Dispose();
         _widgetManager = null;
+    }
+
+    public bool ConfigureLaunchpad(bool enabled, string hotkey)
+    {
+        if (!enabled)
+        {
+            _launchpadHotkey.Unregister();
+            _launchpadWindow?.Dispose();
+            _launchpadWindow = null;
+            Helpers.HighResIconExtractor.ClearCache();
+            return true;
+        }
+        return _launchpadHotkey.Register(hotkey);
+    }
+
+    public void ToggleLaunchpad()
+    {
+        _launchpadWindow ??= new NativeLaunchpadWindow(_services);
+        _launchpadWindow.Toggle();
+    }
+
+    public void ShowLaunchpadNow()
+    {
+        _launchpadWindow ??= new NativeLaunchpadWindow(_services);
+        _launchpadWindow.ShowLaunchpad();
+    }
+
+    public void ResetLaunchpadLayout()
+    {
+        if (_launchpadWindow is not null) _launchpadWindow.ResetLayout();
+        else new LaunchpadLayoutStore(_services.ConfigManager.DataDirectory).ResetLayout();
     }
 
     public void SetWidgetsEnabled(bool enabled) => _widgetManager?.SetEnabled(enabled);
     public void SetWidgetsAlwaysOnTop(bool topMost) => _widgetManager?.UpdateAlwaysOnTop(topMost);
     public void RebuildWidgetsAndSave() => _widgetManager?.SaveAndRebuild();
+    public void UpdateWidgetInPlace(string id) => _widgetManager?.UpdateWidgetInPlace(id);
     public void RedrawWidget(string id) => _widgetManager?.RedrawWidget(id);
 
     private void OnLanguageChanged(object? sender, string lang) =>
@@ -125,6 +170,7 @@ public sealed partial class MainWindow : Window
         NavFontsText.Text = Localizer.T("nav_fonts");
         NavSpotlightText.Text = Localizer.T("nav_spotlight");
         NavWidgetsText.Text = Localizer.T("nav_widgets");
+        NavLaunchpadText.Text = Localizer.T("nav_launchpad");
         NavUpdatesText.Text = Localizer.T("nav_updates");
         NavSettingsText.Text = Localizer.T("nav_settings");
     }
@@ -143,6 +189,7 @@ public sealed partial class MainWindow : Window
             "fonts" => typeof(FontsPage),
             "spotlight" => typeof(SpotlightPage),
             "widgets" => typeof(WidgetsPage),
+            "launchpad" => typeof(LaunchpadPage),
             "updates" => typeof(UpdatesPage),
             "settings" => typeof(SettingsPage),
             _ => typeof(HomePage)

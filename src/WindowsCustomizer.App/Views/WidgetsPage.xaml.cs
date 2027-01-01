@@ -122,14 +122,20 @@ public sealed partial class WidgetsPage : Page
 
     private void RebuildWidgetCards()
     {
-        WidgetsListPanel.Children.Clear();
-        var list = App.Services.Settings.Widgets;
-        WidEmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        foreach (var cfg in list)
+        bool prevLoading = _loading;
+        _loading = true;
+        try
         {
-            WidgetsListPanel.Children.Add(BuildWidgetCard(cfg));
+            WidgetsListPanel.Children.Clear();
+            var list = App.Services.Settings.Widgets;
+            WidEmptyText.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            foreach (var cfg in list)
+            {
+                WidgetsListPanel.Children.Add(BuildWidgetCard(cfg));
+            }
         }
+        finally { _loading = prevLoading; }
     }
 
     private Border BuildWidgetCard(TaskbarWidgetConfig cfg)
@@ -160,7 +166,12 @@ public sealed partial class WidgetsPage : Page
         hdr.Children.Add(titleStack);
 
         var enToggle = new ToggleSwitch { IsOn = cfg.Enabled, MinWidth = 0, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
-        enToggle.Toggled += (_, _) => { cfg.Enabled = enToggle.IsOn; App.MainWindowInstance?.RebuildWidgetsAndSave(); };
+        enToggle.Toggled += (_, _) =>
+        {
+            if (_loading) return;
+            cfg.Enabled = enToggle.IsOn;
+            App.MainWindowInstance?.RebuildWidgetsAndSave();
+        };
         Grid.SetColumn(enToggle, 1);
         hdr.Children.Add(enToggle);
 
@@ -186,6 +197,14 @@ public sealed partial class WidgetsPage : Page
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         controls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
+        var anchorCombo = new ComboBox { Header = "Position", HorizontalAlignment = HorizontalAlignment.Stretch };
+        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbleft"), Tag = TaskbarWidgetAnchor.TaskbarLeft });
+        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbright"), Tag = TaskbarWidgetAnchor.TaskbarRight });
+        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_ableft"), Tag = TaskbarWidgetAnchor.AboveLeft });
+        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_abright"), Tag = TaskbarWidgetAnchor.AboveRight });
+        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_free"), Tag = TaskbarWidgetAnchor.Free });
+        anchorCombo.SelectedIndex = (int)cfg.Anchor;
+
         var sizeCombo = new ComboBox { Header = "Size", HorizontalAlignment = HorizontalAlignment.Stretch };
         sizeCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_size_compact"), Tag = TaskbarWidgetSize.CompactPill });
         sizeCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_size_wide"), Tag = TaskbarWidgetSize.WidePill });
@@ -195,10 +214,17 @@ public sealed partial class WidgetsPage : Page
         sizeCombo.SelectedIndex = (int)cfg.Size;
         sizeCombo.SelectionChanged += (_, _) =>
         {
+            if (_loading) return;
             if (sizeCombo.SelectedItem is ComboBoxItem ci && ci.Tag is TaskbarWidgetSize sz)
             {
                 cfg.Size = sz;
-                App.MainWindowInstance?.RebuildWidgetsAndSave();
+                App.MainWindowInstance?.UpdateWidgetInPlace(cfg.Id);
+                if (anchorCombo.SelectedIndex != (int)cfg.Anchor)
+                {
+                    _loading = true;
+                    anchorCombo.SelectedIndex = (int)cfg.Anchor;
+                    _loading = false;
+                }
             }
         };
         controls.Children.Add(sizeCombo);
@@ -212,28 +238,23 @@ public sealed partial class WidgetsPage : Page
         styleCombo.SelectedIndex = (int)cfg.Style;
         styleCombo.SelectionChanged += (_, _) =>
         {
+            if (_loading) return;
             if (styleCombo.SelectedItem is ComboBoxItem ci && ci.Tag is TaskbarWidgetStyle st)
             {
                 cfg.Style = st;
-                App.MainWindowInstance?.RebuildWidgetsAndSave();
+                App.MainWindowInstance?.UpdateWidgetInPlace(cfg.Id);
             }
         };
         Grid.SetColumn(styleCombo, 1);
         controls.Children.Add(styleCombo);
 
-        var anchorCombo = new ComboBox { Header = "Position", HorizontalAlignment = HorizontalAlignment.Stretch };
-        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbleft"), Tag = TaskbarWidgetAnchor.TaskbarLeft });
-        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_tbright"), Tag = TaskbarWidgetAnchor.TaskbarRight });
-        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_ableft"), Tag = TaskbarWidgetAnchor.AboveLeft });
-        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_abright"), Tag = TaskbarWidgetAnchor.AboveRight });
-        anchorCombo.Items.Add(new ComboBoxItem { Content = Localizer.T("wid_pos_free"), Tag = TaskbarWidgetAnchor.Free });
-        anchorCombo.SelectedIndex = (int)cfg.Anchor;
         anchorCombo.SelectionChanged += (_, _) =>
         {
+            if (_loading) return;
             if (anchorCombo.SelectedItem is ComboBoxItem ci && ci.Tag is TaskbarWidgetAnchor an)
             {
                 cfg.Anchor = an;
-                App.MainWindowInstance?.RebuildWidgetsAndSave();
+                App.MainWindowInstance?.UpdateWidgetInPlace(cfg.Id);
             }
         };
         Grid.SetColumn(anchorCombo, 2);
@@ -253,6 +274,7 @@ public sealed partial class WidgetsPage : Page
         };
         opSlider.ValueChanged += (_, args) =>
         {
+            if (_loading) return;
             cfg.Opacity = args.NewValue / 100.0;
             opSlider.Header = $"{Localizer.T("wid_opacity")}: {(int)Math.Round(cfg.Opacity * 100)}%";
             App.MainWindowInstance?.RedrawWidget(cfg.Id);

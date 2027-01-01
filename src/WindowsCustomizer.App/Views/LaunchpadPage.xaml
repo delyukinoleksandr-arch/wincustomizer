@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="WindowsCustomizer.App.Views.LaunchpadPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="28,20,28,36" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="18" MaxWidth="760" HorizontalAlignment="Stretch">
+
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="LpTitleText" Text="Launchpad" Style="{StaticResource PageTitleStyle}" />
+                <TextBlock x:Name="LpSubtitleText" Text="Full-screen macOS-style app launcher with silky 60fps zoom animations, blurred wallpaper, instant search, drag-and-drop folders, and multi-page gliding." Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+
+            <!-- Master Toggle Card -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,16" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpEnableTitle" Text="Enable Launchpad" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="LpEnableDesc" Text="Press your hotkey anytime to zoom open all installed apps over a frosted blurred desktop. Uses zero extra RAM when closed." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="EnableLaunchpadToggle" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="On" OffContent="Off" Toggled="OnEnableToggled" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpHotkeyTitle" Text="Shortcut Key" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LpHotkeyDesc" Text="Global keyboard shortcut to open or close Launchpad." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox x:Name="HotkeyCombo" Grid.Column="1" Width="178" VerticalAlignment="Center" SelectionChanged="OnHotkeyChanged">
+                            <ComboBoxItem Content="Ctrl + Shift + L" Tag="Ctrl+Shift+L" />
+                            <ComboBoxItem Content="F4" Tag="F4" />
+                            <ComboBoxItem Content="Alt + L" Tag="Alt+L" />
+                            <ComboBoxItem Content="Ctrl + Shift + A" Tag="Ctrl+Shift+A" />
+                            <ComboBoxItem Content="Win + Shift + L" Tag="Win+Shift+L" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Padding="20,14">
+                        <Button x:Name="OpenLaunchpadBtn" Content="Open Launchpad" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" Padding="16,7" Click="OnOpenClicked" />
+                        <Button x:Name="ResetLayoutBtn" Content="Reset Layout &amp; Folders" CornerRadius="8" Padding="14,7" Click="OnResetLayoutClicked" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Grid & Content Preferences -->
+            <Border Style="{StaticResource SurfaceCardStyle}" Padding="0">
+                <StackPanel>
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpDesktopTitle" Text="Include Desktop Shortcuts" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LpDesktopDesc" Text="Shows .lnk apps from your Desktop alongside Start Menu applications." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="DesktopToggle" Grid.Column="1" MinWidth="0" OnContent="" OffContent="" Toggled="OnOptionChanged" />
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpColsTitle" Text="Icons per Row" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LpColsDesc" Text="Default macOS Launchpad uses 7 columns." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="ColsCombo" Grid.Column="1" Width="104" SelectionChanged="OnOptionChanged">
+                            <ComboBoxItem Content="5" Tag="5" />
+                            <ComboBoxItem Content="6" Tag="6" />
+                            <ComboBoxItem Content="7" Tag="7" />
+                            <ComboBoxItem Content="8" Tag="8" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Rectangle Height="1" Margin="20,0" Fill="{ThemeResource CardStrokeColorDefaultBrush}" />
+
+                    <Grid Padding="20,14" ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="LpRowsTitle" Text="Rows per Page" FontSize="14" FontWeight="Medium" />
+                            <TextBlock x:Name="LpRowsDesc" Text="Default macOS Launchpad uses 5 rows." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <ComboBox x:Name="RowsCombo" Grid.Column="1" Width="104" SelectionChanged="OnOptionChanged">
+                            <ComboBoxItem Content="3" Tag="3" />
+                            <ComboBoxItem Content="4" Tag="4" />
+                            <ComboBoxItem Content="5" Tag="5" />
+                            <ComboBoxItem Content="6" Tag="6" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock
+                Text="Tips: Type anywhere to search instantly · Scroll or press ←/→ to glide pages · Drag an app onto another app to create a frosted folder · Right-click an app to Run as Admin or Reveal in Explorer · Esc or click empty space to close."
+                FontSize="11.5"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextWrapping="Wrap" />
+
+        </StackPanel>
+    </ScrollViewer>
+</Page>

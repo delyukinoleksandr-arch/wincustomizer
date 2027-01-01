@@ -53,6 +53,13 @@ public sealed class AppSettings
     public bool WidgetsAlwaysOnTop { get; set; } = true;
     public List<WindowsCustomizer.Core.Widgets.TaskbarWidgetConfig> Widgets { get; set; } = new();
 
+    // macOS-style Launchpad (full-screen animated app grid with folders & search)
+    public bool EnableLaunchpad { get; set; } = false;
+    public string LaunchpadHotkey { get; set; } = "Ctrl+Shift+L";
+    public bool LaunchpadShowDesktopShortcuts { get; set; } = true;
+    public int LaunchpadColumns { get; set; } = 7;
+    public int LaunchpadRows { get; set; } = 5;
+
     public List<FolderCustomization> Folders { get; set; } = new();
     public List<SystemIconCustomization> SystemIcons { get; set; } = new();
     public List<AppShortcutCustomization> AppShortcuts { get; set; } = new();
